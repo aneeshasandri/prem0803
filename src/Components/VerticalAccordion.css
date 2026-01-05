@@ -1,0 +1,101 @@
+.vertical-accordion {
+    width: 100%; /* Adjust the width as needed */
+    background-color: #fff;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    
+  }
+  .vertical-accordion-container {
+    position: sticky;
+    top: 0;
+    height: 100vh; /* Full viewport height */
+    overflow-y: auto;
+  }
+  
+  .accordion-item {
+    border-bottom: 1px solid #ccc; /* Add a border between items */
+    background-color: #fff;
+    color: #000;
+  }
+  .vertical-accordion .accordion-header{
+    padding: 10px !important;
+  }
+  .accordion-header {
+    padding: 10px;
+    cursor: pointer;
+    background-color: #fff;
+    font-size: 16px;
+    color: #000;
+    text-transform: capitalize;
+  }
+  
+  .accordion-header:hover {
+    background-color: #ddd;
+    background-color: #ffa901;
+    color: #fff;
+  }
+  .accordion-item:active{
+    background-color:aqua !important;
+  }
+  .accordion-content {
+    padding: 10px;
+    background-color: #fff;
+  }
+  .vertical-accordion-container {
+    position: sticky;
+    top: 0;
+    height: 100vh; /* Full viewport height */
+    overflow-y: auto;
+  }
+  
+  .vertical-accordion {
+    background-color: #f8f9fa;
+    padding: 10px;
+  }
+  
+  .accordion-item {
+    margin-bottom: 5px;
+  }
+  
+  .accordion-header {
+    padding: 10px;
+    background-color: #e9ecef;
+    cursor: pointer;
+  }
+  
+  .accordion-header.active {
+    background-color: #ffa901;
+    color: #fff;
+  }
+  
+  .accordion-content {
+    padding: 10px;
+    background-color: #dee2e6;
+  }
+  
+  .chapter-item {
+    padding: 5px;
+    cursor: pointer;
+    text-transform: capitalize;
+  }
+  .chapter-item:hover {
+    background-color: #ffa901;
+    color: #fff;
+  }
+  .chapter-item:active{
+    background-color: #ffa901;
+    color: #fff;
+  }
+  .lesson-item {
+    padding: 5px;
+    cursor: pointer;
+    text-transform: capitalize;
+  }
+  .lesson-item:hover {
+    background-color: #ffa901;
+    color: #fff;
+  }
+  .lesson-item:active{
+    background-color: #ffa901;
+    color: #fff;
+  }

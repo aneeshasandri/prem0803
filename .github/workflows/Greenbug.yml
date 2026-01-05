@@ -1,0 +1,98 @@
+name: Deploy Greenbug Application
+
+on:
+  push:
+    branches:
+      - main
+      - PR
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Deployment target'
+        required: true
+        default: 'asccendbta'
+        type: choice
+        options:
+          - all
+          - dhanayantri
+          - demoorgranization
+          - greenbugdemo
+          - asccendbta
+          - zaprald
+          - aandacorporate
+          - ouccbm
+          - studycenter
+          - mathsclasses
+          - phantom
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      SERVER_USER: ec2-user
+      SERVER_IP: ec2-15-206-211-110.ap-south-1.compute.amazonaws.com
+
+      TARGET_DIRECTORIES: '/var/www/html/DhanayantriIndia /var/www/html/tekbizdemo.tekbizsoft.in /var/www/html/zaprald.campusplus360.in /var/www/html/asccendbta.campusplus360.in /var/www/html/Demoorganization /var/www/html/aandacorporate.campusplus360.in /var/www/html/studycenter.campusplus360.in /var/www/html/mathsclasses.campusplus360.in /var/www/html/phantom.campusplus360.in'
+
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Install dependencies
+      run: npm install 
+
+    - name: Build project
+      run: |
+        CI=false npm run build
+        echo "Build directory contents:"
+        ls -la build
+
+    - name: Verify build directory
+      run: |
+        if [ ! -d "$GITHUB_WORKSPACE/build" ]; then
+          echo "Build directory does not exist. Exiting."
+          exit 1
+        fi
+
+    - name: List workspace files
+      run: |
+        echo "Workspace contents:"
+        ls -la $GITHUB_WORKSPACE
+
+    - name: Set up SSH key
+      run: |
+       set -x
+       mkdir -p ~/.ssh
+       echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+       chmod 600 ~/.ssh/id_rsa
+       ssh-keyscan -H $SERVER_IP >> ~/.ssh/known_hosts
+
+    - name: Verify SSH connection
+      run: ssh -o StrictHostKeyChecking=no $SERVER_USER@$SERVER_IP "echo SSH connection established!"
+
+    - name: Deploy application to target
+      run: |
+        if [ "${{ github.event.inputs.target }}" == "all" ]; then
+          TARGETS="$TARGET_DIRECTORIES"
+        else
+          TARGETS="/var/www/html/${{ github.event.inputs.target }}.campusplus360.in"
+        fi
+        
+        for dir in $TARGETS; do
+          echo "Deploying to $dir"
+          rsync -avzP $GITHUB_WORKSPACE/build/* $SERVER_USER@$SERVER_IP:$dir/ || { echo "Deployment failed to $dir"; exit 1; }
+        done
+
+        # Restart the web server after deployment
+        ssh -o StrictHostKeyChecking=no $SERVER_USER@$SERVER_IP "sudo systemctl restart httpd || exit 1"

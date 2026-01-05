@@ -1,0 +1,212 @@
+a{
+    color:#000;
+}
+.footer{
+    background-color: #fff;
+}
+.nav-link{
+    color: #000;
+}
+.carousel-control-prev-icon,
+.carousel-control-next-icon {
+    background-color: rgba(0, 0, 0, 0.76);
+    border-radius: 30%;
+    width: 30px;
+    height: 30px;
+}
+
+.carousel-indicators li {
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+.carousel-indicators .active {
+    background-color: #000;
+}
+
+.carousel-item {
+    transition: transform 0.5s ease, opacity 0.5s ease;
+}
+.premimum-icon {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    font-size: 25px;
+    color: #ffa901;
+}
+.evaluate .form-check label:before{
+    width: 0;
+    height: 0;
+}
+.evaluate .form-check-input{
+    width: 17px;
+    height: 17px;
+    border: 1px solid;
+}
+.evaluate .form-control{
+    border:0;
+}
+.button-container {
+    position: fixed; /* Fixed position on the screen */
+    top: 50%; /* Center it vertically */
+    right: 0px; /* Align it to the left side */
+    transform: translateY(-50%); /* Adjust for centering */
+    z-index: 1000; /* Keep it above other content */
+}
+
+.sticky-enquiry-btn {
+    border-radius: 5px; /* Rounded corners */
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3); /* Shadow for depth */
+    writing-mode: vertical-rl; /* Change text direction */
+    transform: rotate(180deg); /* Flip text upside down */
+}
+.labels span{
+    color: #333;
+    font-size: 14px;
+    font-weight: 500;
+}
+.price {
+    font-size: 1.5rem; /* Larger font size for emphasis */
+    font-weight: bold; /* Bold text for better visibility */
+    color: #333; /* Dark color for the price */
+    text-align: left; /* Align text to the right */
+}
+
+.original-price {
+    text-decoration: line-through; /* Strikethrough for original price */
+    color: #999; /* Lighter color for original price */
+    margin-right: 0.5rem; /* Space between original and discounted price */
+}
+
+.discounted-price {
+    color: #f4b400; /* Red color for discounted price */
+    font-size: 1.5rem; /* Same size as original price */
+    /* font-weight: bold; */
+}
+
+
+
+
+
+.card {
+    border: none;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #ffffff;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+    transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
+}
+
+.courseslist .card:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+}
+
+/* / Card Header / */
+.card-header {
+    position: relative;
+    padding: 0;
+    overflow: hidden;
+}
+
+.card-header img {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    transition: transform 0.3s ease;
+}
+
+.card-header img:hover {
+    transform: scale(1.08);
+}
+
+/* / Premium Icon / */
+.premimum-icon {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    font-size: 26px;
+    color: #f4b400;
+    background: rgba(255, 255, 255, 0.9);
+    border-radius: 50%;
+    padding: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* / Card Body / */
+.card-body {
+    padding: 20px;
+}
+
+.card-body h3 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #333;
+    margin-bottom: 16px;
+    transition: color 0.3s;
+}
+
+.card-body h3:hover {
+    color: #f4b400; 
+}
+
+/* / Buttons / */
+.secondary-btn {
+    
+    color: #ffffff;
+    border: none;
+    /* border-radius: 50px; */
+    padding: 10px 20px;
+    margin: 5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.9rem;
+    transition: all 0.3s ease-in-out;
+    box-shadow: 0 6px 16px rgba(0, 123, 255, 0.3);
+}
+
+.secondary-btn:hover {
+    
+    transform: translateY(-3px);
+    box-shadow: 0 10px 20px rgba(0, 123, 255, 0.5);
+}
+
+.secondary-btn:focus {
+    outline: none;
+    box-shadow: 0 0 0 4px rgba(0, 123, 255, 0.4);
+}
+
+/* / Button Spacing / */
+.me-2 {
+    margin-right: 10px;
+}
+
+/* / Media Query for Responsiveness / */
+@media (max-width: 576px) {
+    .card-header img {
+        height: 150px;
+    }
+
+    .card-body {
+        padding: 15px;
+    }
+
+    .card-body h3 {
+        font-size: 1.2rem;
+    }
+
+    .secondary-btn {
+        padding: 8px 16px;
+        font-size: 0.8rem;
+    }
+}
+.accordion-header{
+    padding: 0 !important;
+}
+.accordion-button{
+    padding: 20px 25px !important;
+    font-size: 14px !important;
+}
+.accordion-body{
+    padding: 20px !important;
+    background-color: #fff !important;
+}

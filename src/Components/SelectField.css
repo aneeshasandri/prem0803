@@ -1,0 +1,14 @@
+.select-field-container {
+    position: relative;
+    overflow: visible;
+  }
+  
+  .custom-select {
+    position: relative;
+    z-index: 1050; /* Ensure the dropdown appears above other elements */
+  }
+  
+  .custom-select option {
+    z-index: 1050; /* Applies to the dropdown items */
+  }
+  
