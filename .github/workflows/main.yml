@@ -23,6 +23,7 @@ on:
           - greenbugdemo
           - asccendbta
           - zaprald
+          - sigmaai 
 
 jobs:
   build:
@@ -30,7 +31,7 @@ jobs:
     env:
       SERVER_USER: ec2-user
       SERVER_IP: ec2-15-206-211-110.ap-south-1.compute.amazonaws.com
-      TARGET_DIRECTORIES: '/var/www/html/DhanayantriIndia /var/www/html/tekbizdemo.tekbizsoft.in /var/www/html/zaprald.campusplus360.in /var/www/html/asccendbta.campusplus360.in'
+      TARGET_DIRECTORIES: '/var/www/html/DhanayantriIndia /var/www/html/tekbizdemo.tekbizsoft.in /var/www/html/zaprald.campusplus360.in /var/www/html/asccendbta.campusplus360.in /var/www/html/sigmaai.campusplus360.in'  # Added sigmaai path
 
     steps:
     - name: Checkout code
