@@ -2,7 +2,7 @@ import { Button, Col, Form, Row } from "react-bootstrap";
 import DashboardContent from "./DashboardContent";
 import { ToastContainer, toast } from "react-toastify";
 import { useEffect, useState } from "react";
-import { del, get, post, put } from "./rest";
+import { del, get, post, put, postFormData } from "./rest"; // ← CHANGED: Added postFormData
 import QuillEditor from "./QuillEditor";
 
 function WebsiteSetUp() {
@@ -66,6 +66,9 @@ function WebsiteSetUp() {
     }));
   };
 
+  // ========================================
+  // ✅ FIXED FUNCTION - NO MORE HARDCODED URL
+  // ========================================
   const handleBannerChange = async (event) => {
     if ((formData.banners || []).length >= 10) {
       toast.warn("You cannot upload more than 10 banners.");
@@ -75,25 +78,21 @@ function WebsiteSetUp() {
     setUploading(true);
     const organizationid = localStorage.getItem("organizationid");
     const file = event.target.files[0];
-    const uploadData = new FormData(); // Renamed to avoid conflict
+    const uploadData = new FormData();
     uploadData.append('files', file);
     uploadData.append('path', 'prod/default/website/' + organizationid + '/banners');
   
     try {
-      const response = await fetch('https://api.campusplus360.in/upload', {
-        method: 'POST',
-        body: uploadData,
-      });
-      if (response.ok) {
-        const data = await response.json();
-        if (data.response.length > 0) {
-          const urls = data.response.map(item => item); // Assuming item is the URL directly
-          setFormData(prevFormData => ({
-            ...prevFormData,
-            banners: [...(prevFormData.banners || []), ...urls] // Ensure banners is an array before spreading
-          }));
-          toast.success('Banner uploaded successfully');
-        }
+      // ✅ CHANGED: Using postFormData from rest.js instead of hardcoded fetch
+      const data = await postFormData('upload', uploadData);
+      
+      if (data && data.response && data.response.length > 0) {
+        const urls = data.response.map(item => item);
+        setFormData(prevFormData => ({
+          ...prevFormData,
+          banners: [...(prevFormData.banners || []), ...urls]
+        }));
+        toast.success('Banner uploaded successfully');
       } else {
         toast.error('Failed to upload image');
       }
@@ -104,6 +103,7 @@ function WebsiteSetUp() {
       setUploading(false);
     }
   };
+  // ========================================
 
   const handleSubmit = async (e) => {
     e.preventDefault();

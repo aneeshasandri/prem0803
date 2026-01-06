@@ -79,7 +79,7 @@ function UpdateOrganization() {
         for (let pair of formData.entries()) {
           console.log(`${pair[0]}: ${pair[1]}`);
       }
-        const response = await fetch('https://api.campusplus360.in/upload', {
+        const response = await fetch('http://sigmaai.campusplus360.in/api/upload', {
             method: 'POST',
             body: formData,
         }); 

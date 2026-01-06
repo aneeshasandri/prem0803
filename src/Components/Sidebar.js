@@ -21,7 +21,7 @@ function Sidebar({ isOpen, toggleSidebar }) {
     const fetchMenuData = useCallback(async () => {
         try {
             const userRoleId = localStorage.getItem("roleid");
-            const response = await fetch(`https://api.campusplus360.in/roleactivity/role/${userRoleId}`);
+            const response = await fetch(`http://sigmaai.campusplus360.in/api/roleactivity/role/${userRoleId}`);
             const data = await response.json();
             const sortedMenuData = data.response.sort((a, b) => a.activity_group?.index - b.activity_group?.index);
             setMenuData(sortedMenuData);
