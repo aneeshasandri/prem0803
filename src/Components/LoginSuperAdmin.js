@@ -33,13 +33,13 @@ function LoginSuperAdmin() {
           const org = response.response.find(o => o.id === orgId);
           if (org) {
             setOrganizationName(org.adminOrganization);
+            console.log("✅ Organization loaded:", org.adminOrganization, orgId);
           }
         } catch (error) {
-          console.error("Error fetching organization:", error);
+          console.error("❌ Error fetching organization:", error);
         }
-        
-        console.log("Current Organization ID:", orgId);
       } else {
+        console.error("❌ No organization ID found in localStorage");
         toast.error("Organization not detected. Please refresh the page.");
       }
     };
@@ -86,22 +86,33 @@ function LoginSuperAdmin() {
         return;
       }
       
+      console.log("🔍 Looking for email:", email);
+      console.log("🏢 Current organization ID:", currentOrganizationId);
+      console.log("🏢 Current organization name:", organizationName);
+      
       // ✅ CRITICAL: Find user with matching email AND organization
       const responseData = response.response.filter(
         (user) => user.email === email && user.organization?.id === currentOrganizationId
       );
       
+      console.log("📊 Matching users found:", responseData.length);
+      
       if (responseData.length === 0) {
-        // Check if email exists in OTHER organizations
-        const emailExistsElsewhere = response.response.some(
+        // ✅ Check if email exists in OTHER organizations
+        const emailExistsElsewhere = response.response.find(
           (user) => user.email === email && user.organization?.id !== currentOrganizationId
         );
         
         if (emailExistsElsewhere) {
+          const otherOrgName = emailExistsElsewhere.organization?.adminOrganization || 'another organization';
+          console.error("❌ Email belongs to different org:", otherOrgName);
+          
           toast.error(
-            `This email is registered with a different organization. Please use the correct website URL for your organization.`
+            `This email (${email}) is registered with "${otherOrgName}". You are trying to access "${organizationName}". Please use the correct website for your organization.`,
+            { autoClose: 6000 }
           );
         } else {
+          console.error("❌ Email not found in any organization");
           toast.error("Email not found. Please check and try again.");
         }
         setIsLoading(false);
@@ -110,14 +121,21 @@ function LoginSuperAdmin() {
       
       const user = responseData[0];
       
-      // Double-check organization match
+      // ✅ Double-check organization match (paranoid validation)
       if (user.organization?.id !== currentOrganizationId) {
+        console.error("❌ CRITICAL: Organization mismatch detected!");
+        console.error("  User org:", user.organization?.id, user.organization?.adminOrganization);
+        console.error("  Current org:", currentOrganizationId, organizationName);
+        
         toast.error(
-          `Access denied. This account belongs to "${user.organization?.adminOrganization || 'another organization'}". You are currently on "${organizationName}".`
+          `Access denied! This account belongs to "${user.organization?.adminOrganization}". You are on "${organizationName}" website. Please use the correct URL.`,
+          { autoClose: 6000 }
         );
         setIsLoading(false);
         return;
       }
+      
+      console.log("✅ User validated for organization:", organizationName);
       
       // ✅ Store logo, DON'T overwrite organizationid!
       if (user.organization?.logo) {
@@ -150,7 +168,7 @@ function LoginSuperAdmin() {
       
       setIsLoading(false);
     } catch (error) {
-      console.error("Error in handleContinue:", error);
+      console.error("💥 Error in handleContinue:", error);
       toast.error("Something went wrong. Please try again.");
       setIsLoading(false);
     }
@@ -185,7 +203,11 @@ function LoginSuperAdmin() {
         organizationId: currentOrganizationId
       };
       
-      console.log("Login attempt for organization:", currentOrganizationId);
+      console.log("🔐 Login attempt:", {
+        email,
+        organization: organizationName,
+        organizationId: currentOrganizationId
+      });
       
       const responseData = await post("auth/login", payload);
 
@@ -195,10 +217,22 @@ function LoginSuperAdmin() {
           // ✅ CRITICAL: Verify user belongs to current organization
           const userOrgId = responseData.response.organization?._id || responseData.response.organization?.id;
           
+          console.log("🔍 Validating organization match:");
+          console.log("  User's org ID:", userOrgId);
+          console.log("  Current org ID:", currentOrganizationId);
+          console.log("  User's org name:", responseData.response.organization?.adminOrganization);
+          console.log("  Current org name:", organizationName);
+          
           if (userOrgId !== currentOrganizationId) {
             const userOrgName = responseData.response.organization?.adminOrganization || 'another organization';
+            
+            console.error("❌ CRITICAL: Organization mismatch after login!");
+            console.error("  User belongs to:", userOrgName, userOrgId);
+            console.error("  Trying to access:", organizationName, currentOrganizationId);
+            
             toast.error(
-              `Access denied! Your account belongs to "${userOrgName}". You are trying to login to "${organizationName}". Please use the correct website.`
+              `Access denied! Your account belongs to "${userOrgName}". You are trying to login to "${organizationName}". Please use the correct website.`,
+              { autoClose: 6000 }
             );
             setIsLoading(false);
             
@@ -207,6 +241,8 @@ function LoginSuperAdmin() {
             localStorage.removeItem("roleid");
             return;
           }
+          
+          console.log("✅ Organization validated successfully!");
           
           // ✅ Organization matches - proceed with login
           if (responseData.response.organization) {
@@ -227,6 +263,8 @@ function LoginSuperAdmin() {
             );
             localStorage.setItem("websiteUrl", window.location.origin);
 
+            console.log("🎉 Login successful for:", responseData.response.firstname);
+
             toast.success(`Welcome to ${organizationName}!`, {
               onClose: () => {
                 if (redirectUrl) {
@@ -246,12 +284,13 @@ function LoginSuperAdmin() {
         }
       } else {
         // Backend returned error
-        const errorMessage = responseData.message || "Invalid email or password for this organization";
+        const errorMessage = responseData.message || `Invalid credentials for ${organizationName}`;
+        console.error("❌ Login failed:", errorMessage);
         toast.error(errorMessage);
         setIsLoading(false);
       }
     } catch (error) {
-      console.error("Login error:", error);
+      console.error("💥 Login error:", error);
       toast.error("Login failed. Please check your credentials and try again.");
       setIsLoading(false);
     }

@@ -134,67 +134,110 @@ function App() {
     }
   }, [currentYear]);
 
-  // ✅ MAIN ORGANIZATION SETUP - RUNS ON EVERY PAGE LOAD
-  useEffect(() => {
-    const initializeOrganization = async () => {
-      try {
-        setIsLoading(true);
-        const currentURL = window.location.href;
-        
-        // Handle localhost - default to Ascend
-        if (currentURL.includes("localhost:3000") || currentURL.includes("localhost:3001")) {
-          localStorage.setItem("organizationid", "6666934c93cc381129ed8d75"); // Ascend
-          await fetchOrganizationDetails();
-          setIsLoading(false);
-          return;
-        }
+ // ✅ FIXED ORGANIZATION DETECTION IN APP.JS
 
-        // Fetch all organizations
-        const response = await get("/organization");
-        const organizations = response.response;
-
-        // Find organization matching current domain URL
-        const matchingOrganization = organizations.find(org => 
-          org.domainurl && currentURL.includes(org.domainurl)
-        );
-
-        if (matchingOrganization) {
-          const currentOrgId = localStorage.getItem("organizationid");
-          
-          // ✅ CRITICAL: Always set correct organization based on domain
-          if (currentOrgId !== matchingOrganization._id) {
-            console.log(`Setting organization to: ${matchingOrganization.adminOrganization}`);
-            localStorage.setItem("organizationid", matchingOrganization._id);
-            
-            // If user is logged in but wrong organization, logout
-            if (localStorage.getItem("authorid")) {
-              console.warn("Organization mismatch detected. Logging out...");
-              localStorage.removeItem("authorid");
-              localStorage.removeItem("role");
-              window.location.href = "/login";
-              return;
-            }
-          }
-          
-          await fetchOrganizationDetails();
-        } else {
-          console.error("No organization found for this domain!");
-          // Fallback to Ascend if no match
-          localStorage.setItem("organizationid", "6666934c93cc381129ed8d75");
-          await fetchOrganizationDetails();
-        }
-        
+useEffect(() => {
+  const initializeOrganization = async () => {
+    try {
+      setIsLoading(true);
+      const currentURL = window.location.href;
+      const currentHostname = window.location.hostname; // e.g., "sigmaai.campusplus360.in"
+      
+      // Handle localhost - default to Ascend
+      if (currentHostname.includes("localhost")) {
+        localStorage.setItem("organizationid", "6666934c93cc381129ed8d75"); // Ascend
+        await fetchOrganizationDetails();
         setIsLoading(false);
-      } catch (error) {
-        console.error("Error initializing organization:", error);
-        setIsLoading(false);
+        return;
       }
-    };
 
-    initializeOrganization();
-  }, []); // Run only once on mount
+      // Fetch all organizations
+      const response = await get("/organization");
+      const organizations = response.response;
 
-  // Fetch organization details and validate subscription
+      console.log("🔍 Current hostname:", currentHostname);
+      console.log("📋 Available organizations:", organizations.map(o => ({
+        name: o.adminOrganization,
+        domain: o.domainurl,
+        id: o._id
+      })));
+
+      // ✅ STRICT MATCHING: Must match EXACT hostname
+      const matchingOrganization = organizations.find(org => {
+        if (!org.domainurl) return false;
+        
+        // Clean domain for comparison (remove http://, https://, trailing slash)
+        const cleanDomain = org.domainurl
+          .replace(/^https?:\/\//, '')  // Remove protocol
+          .replace(/\/$/, '')            // Remove trailing slash
+          .toLowerCase();
+        
+        const cleanHostname = currentHostname.toLowerCase();
+        
+        // EXACT match required
+        const isExactMatch = cleanDomain === cleanHostname;
+        
+        console.log(`🔎 Checking ${org.adminOrganization}:`, {
+          storedDomain: cleanDomain,
+          currentHostname: cleanHostname,
+          matches: isExactMatch
+        });
+        
+        return isExactMatch;
+      });
+
+      if (matchingOrganization) {
+        const currentOrgId = localStorage.getItem("organizationid");
+        
+        console.log("✅ Organization matched:", matchingOrganization.adminOrganization);
+        
+        // ✅ CRITICAL: Always set correct organization based on domain
+        if (currentOrgId !== matchingOrganization._id) {
+          console.log(`🔄 Switching organization from ${currentOrgId} to ${matchingOrganization._id}`);
+          localStorage.setItem("organizationid", matchingOrganization._id);
+          
+          // If user is logged in but wrong organization, logout immediately
+          const loggedInUserId = localStorage.getItem("authorid");
+          if (loggedInUserId) {
+            console.warn("⚠️ Organization mismatch detected. Forcing logout...");
+            
+            // Clear ALL user data
+            localStorage.removeItem("authorid");
+            localStorage.removeItem("authorname");
+            localStorage.removeItem("authoremail");
+            localStorage.removeItem("roleid");
+            localStorage.removeItem("roletype");
+            localStorage.removeItem("rolename");
+            localStorage.removeItem("logo");
+            localStorage.removeItem("organizationname");
+            localStorage.removeItem("websiteUrl");
+            
+            // Redirect to login
+            window.location.href = "/login";
+            return;
+          }
+        }
+        
+        await fetchOrganizationDetails();
+      } else {
+        console.error("❌ No organization found for hostname:", currentHostname);
+        console.error("Available domains:", organizations.map(o => o.domainurl));
+        
+        // Show error to user
+        alert(`No organization configured for domain: ${currentHostname}\n\nPlease contact support.`);
+        
+        setIsOrganizationActive(false);
+      }
+      
+      setIsLoading(false);
+    } catch (error) {
+      console.error("💥 Error initializing organization:", error);
+      setIsLoading(false);
+    }
+  };
+
+  initializeOrganization();
+}, []); 
   const fetchOrganizationDetails = async () => {
     try {
       const organizationId = localStorage.getItem("organizationid");
