@@ -15,7 +15,7 @@ on:
       target:
         description: 'Deployment target'
         required: true
-        default: 'asccendbta'
+        default: 'sigmaai'
         type: choice
         options:
           - all
@@ -23,7 +23,7 @@ on:
           - greenbugdemo
           - asccendbta
           - zaprald
-          - sigmaai 
+          - asccendbta 
 
 jobs:
   build:
@@ -31,7 +31,7 @@ jobs:
     env:
       SERVER_USER: ec2-user
       SERVER_IP: ec2-15-206-211-110.ap-south-1.compute.amazonaws.com
-      TARGET_DIRECTORIES: '/var/www/html/DhanayantriIndia /var/www/html/tekbizdemo.tekbizsoft.in /var/www/html/zaprald.campusplus360.in /var/www/html/asccendbta.campusplus360.in /var/www/html/sigmaai.campusplus360.in'  # Added sigmaai path
+      TARGET_DIRECTORIES: '/var/www/html/DhanayantriIndia /var/www/html/tekbizdemo.tekbizsoft.in /var/www/html/zaprald.campusplus360.in /var/www/html/asccendbta.campusplus360.in /var/www/html/sigmaai.campusplus360.in'
 
     steps:
     - name: Checkout code
@@ -48,7 +48,6 @@ jobs:
     - name: Build project
       run: |
         CI=false npm run build
-        # Verify build directory creation
         echo "Build directory contents:"
         ls -la build
 
@@ -64,15 +63,26 @@ jobs:
         echo "Workspace contents:"
         ls -la $GITHUB_WORKSPACE
 
+    # ✅ FIXED SSH KEY SETUP
     - name: Set up SSH key
       run: |
         mkdir -p ~/.ssh
-        echo "${{ secrets.EC2_SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+        chmod 700 ~/.ssh
+        
+        # Write key properly with newlines preserved
+        cat > ~/.ssh/id_rsa << 'EOF'
+        ${{ secrets.EC2_SSH_PRIVATE_KEY }}
+        EOF
+        
         chmod 600 ~/.ssh/id_rsa
-        ssh-keyscan -H $SERVER_IP >> ~/.ssh/known_hosts
+        
+        # Add server to known hosts
+        ssh-keyscan -H $SERVER_IP >> ~/.ssh/known_hosts 2>/dev/null
+        chmod 644 ~/.ssh/known_hosts
 
     - name: Verify SSH connection
-      run: ssh -o StrictHostKeyChecking=no $SERVER_USER@$SERVER_IP "echo SSH connection established!"
+      run: |
+        ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 $SERVER_USER@$SERVER_IP "echo 'SSH connection established!'"
 
     - name: Deploy application to target
       run: |
@@ -84,7 +94,7 @@ jobs:
         
         for dir in $TARGETS; do
           echo "Deploying to $dir"
-          rsync -avzP $GITHUB_WORKSPACE/build/* $SERVER_USER@$SERVER_IP:$dir/ || { echo "Deployment failed to $dir"; exit 1; }
+          rsync -avzP -e "ssh -o StrictHostKeyChecking=no" $GITHUB_WORKSPACE/build/* $SERVER_USER@$SERVER_IP:$dir/ || { echo "Deployment failed to $dir"; exit 1; }
         done
 
         # Restart the web server after deployment
