@@ -10,14 +10,24 @@ function LoginSuperAdmin() {
   const [showPassword, setShowPassword] = useState(false);
   const [isContinueClicked, setIsContinueClicked] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
-  const [redirectUrl, setRedirectUrl] = useState(""); 
+  const [redirectUrl, setRedirectUrl] = useState("");
+  const [currentOrganizationId, setCurrentOrganizationId] = useState(""); // ✅ Added
+  
   const queryParams = new URLSearchParams(window.location.search);
-
   const redirectUrlParam = queryParams.get('redirectUrl');
   const courseId = queryParams.get('courseId');
   const courseType = queryParams.get('courseType');
   
+  // ✅ Get organization ID from localStorage on component load
   useEffect(() => {
+    const orgId = localStorage.getItem("organizationid");
+    if (orgId && orgId !== "undefined" && orgId !== null) {
+      setCurrentOrganizationId(orgId);
+      console.log("Current Organization ID:", orgId); // Debug
+    } else {
+      toast.error("Organization not detected. Please refresh the page.");
+    }
+    
     if (redirectUrlParam) {
       setRedirectUrl(redirectUrlParam); 
     }  
@@ -37,6 +47,12 @@ function LoginSuperAdmin() {
   };
 
   const handleContinue = async () => {
+    // ✅ Check if organization ID exists
+    if (!currentOrganizationId) {
+      toast.error("Organization not detected. Please refresh the page.");
+      return;
+    }
+
     try {
       const response = await get("users");
       
@@ -45,14 +61,21 @@ function LoginSuperAdmin() {
         return;
       }
       
+      // ✅ Filter by BOTH email AND organization
       const responseData = response.response.filter(
-        (user) => user.email === email
+        (user) => user.email === email && user.organization?.id === currentOrganizationId
       );
       
       if (responseData.length > 0) {
         const user = responseData[0];
         
-        // Store organizationid
+        // ✅ Verify organization matches
+        if (user.organization?.id !== currentOrganizationId) {
+          toast.error("Email not found in this organization. Please check and try again.");
+          return;
+        }
+        
+        // Store organization data
         if (user.organization && user.organization.id) {
           localStorage.setItem("organizationid", user.organization.id);
           localStorage.setItem("logo", user.organization.logo);
@@ -61,7 +84,8 @@ function LoginSuperAdmin() {
         if (user && user.isloginfirsttime) {
           const otpResponse = await post("/auth/send-email-otp", {
             logo: user.organization?.logo || localStorage.getItem("logo"),
-            email: email          
+            email: email,
+            organizationId: currentOrganizationId // ✅ Send org ID to OTP endpoint
           });
           
           if (otpResponse.statusCode === 201) {
@@ -81,7 +105,8 @@ function LoginSuperAdmin() {
           setIsContinueClicked(true);
         }
       } else {
-        toast.error("Email not found. Please check and try again.");
+        // ✅ Better error message
+        toast.error("Email not found in this organization. Please check and try again.");
       }
     } catch (error) {
       console.error("Error in handleContinue:", error);
@@ -99,16 +124,31 @@ function LoginSuperAdmin() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
+    // ✅ Check if organization ID exists
+    if (!currentOrganizationId) {
+      toast.error("Organization not detected. Please refresh the page.");
+      return;
+    }
+    
     try {
       const payload = {
         email: email,
         password: password,
+        organizationId: currentOrganizationId // ✅ Send organization ID to backend
       };
+      
+      console.log("Login payload:", payload); // Debug
       
       const responseData = await post("auth/login", payload);
 
       if (responseData.statusCode === 201) {
         if (responseData.response && responseData.response._id) {
+          // ✅ Double-check organization matches
+          if (responseData.response.organization?._id !== currentOrganizationId) {
+            toast.error("Invalid organization access. Please login from the correct URL.");
+            return;
+          }
+          
           if (responseData.response.organization) {
             localStorage.setItem("authorid", responseData.response._id);
             localStorage.setItem("authorname", responseData.response.firstname);
@@ -140,7 +180,7 @@ function LoginSuperAdmin() {
           toast.error("Invalid response from server");
         }
       } else {
-        toast.error(responseData.message || "Invalid credentials");
+        toast.error(responseData.message || "Invalid credentials for this organization");
       }
     } catch (error) {
       console.error("Login error:", error);
@@ -155,6 +195,12 @@ function LoginSuperAdmin() {
           <div className="login-box">
             <div className="item-logo">
               <p className="menulogoonlog">Login</p>
+              {/* ✅ Debug info - remove in production */}
+              {currentOrganizationId && (
+                <p style={{fontSize: '10px', color: '#999', marginTop: '5px'}}>
+                  Org: {currentOrganizationId.substring(0, 8)}...
+                </p>
+              )}
             </div>
             <Form id="salogin" className="form-box" onSubmit={handleSubmit}>
               <Form.Group className="form-group" controlId="formBasicEmail">
@@ -175,6 +221,7 @@ function LoginSuperAdmin() {
                 <Button
                   className="login-btn btn-fill-lg"
                   onClick={handleContinue}
+                  disabled={!currentOrganizationId} // ✅ Disable if no org ID
                 >
                   Continue
                 </Button>
