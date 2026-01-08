@@ -45,6 +45,10 @@ function CreateChooseCorrect() {
   const [newUnitFormData, setNewUnitFormData] = useState({
     title: '',
   });
+  // NEW: Draft and Publish state
+  const [isDraft, setIsDraft] = useState(false);
+  const [isPublished, setIsPublished] = useState(false);
+  
   useEffect(() => {
     fetchCourseOptions();
     fetchExistingAssessments();
@@ -401,6 +405,13 @@ handleChangeUnit(selectedOptionUnit);
   };
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // NEW: Validation for Draft/Publish
+    if (!isDraft && !isPublished) {
+      toast.error('Please select either Draft or Publish before submitting.');
+      return;
+    }
+    
     try {
       const roleid = localStorage.getItem("roleid");
     const roletype = localStorage.getItem("roletype");
@@ -423,7 +434,11 @@ handleChangeUnit(selectedOptionUnit);
         courseCluster: CourseCluster,
         role:roleid,
         createdBy: localStorage.getItem("authorid"), 
-        academicYear: localStorage.getItem("academicYear")
+        academicYear: localStorage.getItem("academicYear"),
+        // NEW: Draft and Publish fields
+        isDraft: isDraft,
+        isPublished: isPublished,
+        status: isPublished
       };
       
       const responseData = await post("assessment", formDataWithAnswer);
@@ -444,6 +459,9 @@ handleChangeUnit(selectedOptionUnit);
               explanation: ""
             }));
             setSelectedOptions([]); // Uncheck the checkboxes
+            // NEW: Reset Draft/Publish
+            setIsDraft(false);
+            setIsPublished(false);
           },
         });
       }
@@ -687,6 +705,37 @@ handleChangeUnit(selectedOptionUnit);
                         />
                       </Form.Group>
                     </Col>
+                    </Row>
+                    {/* NEW: Draft and Publish Radio Buttons */}
+                    <Row>
+                      <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+                        <Form.Label>Draft:</Form.Label>
+                        <Form.Check 
+                          type="radio" 
+                          name="draftorpublish"
+                          checked={isDraft} 
+                          onChange={(e) => {
+                            setIsDraft(e.target.checked);
+                            if (e.target.checked) {
+                              setIsPublished(false);
+                            }
+                          }} 
+                        />
+                      </Col>
+                      <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+                        <Form.Label>Publish:</Form.Label>
+                        <Form.Check 
+                          type="radio"
+                          name="draftorpublish"
+                          checked={isPublished} 
+                          onChange={(e) => {
+                            setIsPublished(e.target.checked);
+                            if (e.target.checked) {
+                              setIsDraft(false);
+                            }
+                          }} 
+                        />
+                      </Col>
                     </Row>
                     <Row>
                     <Col md={6} xl={6} lg={6} xs={12} className="form-group">

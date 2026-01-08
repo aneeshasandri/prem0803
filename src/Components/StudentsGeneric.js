@@ -7,187 +7,239 @@ import { del, get } from "./rest";
 function StudentsGeneric() {
   const [students, setStudents] = useState([]);
   const [filteredStudents, setFilteredStudents] = useState([]);
-  const [stud, setStud] = useState([]);
-  const [filteredStud, setFilteredStud] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [studentsPerPage, setStudentsPerPage] = useState(5);
   const [searchQuery, setSearchQuery] = useState("");
   const [courseFilter, setCourseFilter] = useState("");
-  const [courseCalendarTimeSlots, setCourseCalendarTimeSlots] = useState([]);
   const [sortConfig, setSortConfig] = useState({
-    key: 'createdAt', // default column
-    direction: 'ascending', // default direction
+    key: 'createdAt',
+    direction: 'descending',
   });
   
   useEffect(() => {
     fetchStudents();
-    fetchTimeSlots();
   }, []);
 
   const fetchStudents = async () => {
     const organizationid = localStorage.getItem("organizationid");
     const authorid = localStorage.getItem("authorid");
-    const role = localStorage.getItem("roletype");
-    let studentsData = [];
-    let studentsFiltered = [];
+    const role = localStorage.getItem("roletype")?.toLowerCase();
 
     try {
-      const response = await get("usercourseenrollment");
+      const enrollmentResponse = await get("usercourseenrollment");
+      const usersResponse = await get("users");
+      const coursesResponse = await get("courses");
+
+      let filteredEnrollments = [];
+      let allStudents = [];
+
+      // Filter students by organization
+      const orgStudents = usersResponse.response.filter(
+        (user) =>
+          user?.organization?.id === organizationid &&
+          user?.role?.roletype === "Student"
+      );
+
       if (role === "organizationadmin") {
-        const responseD = await get("users");
-        studentsFiltered = responseD.response.filter(
-          (emp) =>
-            emp?.organization?.id === organizationid &&
-            emp?.role?.roletype === "Student"
-        );
+        // OA sees all students in their organization with course info
+        allStudents = orgStudents.map(student => {
+          // Find all enrollments for this student
+          const studentEnrollments = enrollmentResponse.response.filter(
+            enrollment => 
+              enrollment?.user?.id === student.id &&
+              enrollment?.organization?.id === organizationid
+          );
+
+          // If student has enrollments, create separate entries for each course
+          if (studentEnrollments.length > 0) {
+            return studentEnrollments.map(enrollment => ({
+              id: student.id,
+              firstname: student.firstname,
+              lastname: student.lastname,
+              email: student.email,
+              phoneNumber: student.phoneNumber,
+              city: student.city,
+              state: student.state,
+              createdAt: enrollment.createdAt,
+              updatedAt: enrollment.updatedAt,
+              courseTitle: enrollment.course?.course_title || 'N/A',
+              courseId: enrollment.course?.id,
+              instructorName: enrollment.course?.updatedBy 
+                ? `${enrollment.course.updatedBy.firstname} ${enrollment.course.updatedBy.lastname}`
+                : enrollment.course?.createdBy
+                ? `${enrollment.course.createdBy.firstname} ${enrollment.course.createdBy.lastname}`
+                : 'N/A',
+              enrollmentId: enrollment.id,
+              courseCalendarTimeSlots: enrollment.courseCalendarTimeSlots,
+              enrollmentType: 'enrolled'
+            }));
+          } else {
+            // Student not enrolled in any course
+            return [{
+              id: student.id,
+              firstname: student.firstname,
+              lastname: student.lastname,
+              email: student.email,
+              phoneNumber: student.phoneNumber,
+              city: student.city,
+              state: student.state,
+              createdAt: student.createdAt,
+              updatedAt: student.updatedAt,
+              courseTitle: 'Not Enrolled',
+              courseId: null,
+              instructorName: 'N/A',
+              enrollmentId: null,
+              courseCalendarTimeSlots: null,
+              enrollmentType: 'not-enrolled'
+            }];
+          }
+        }).flat();
+
       } else {
-        studentsData = response.response.filter(
-          (emp) =>
-            emp?.organization?.id === organizationid &&
-          (emp?.course?.updatedBy?.id === authorid || (!emp?.course?.updatedBy && emp?.course?.createdBy?.id === authorid))
+        // Teacher sees only students enrolled in their courses
+        // First, find all courses taught by this teacher
+        const teacherCourses = coursesResponse.response.filter(
+          course =>
+            (course.updatedBy?.id === authorid || 
+             (!course.updatedBy && course.createdBy?.id === authorid)) &&
+            course.organization === organizationid
         );
 
-        const responseD = await get("users");
-        studentsFiltered = responseD.response.filter(
-          (emp) =>
-            emp?.organization?.id === organizationid &&
-            emp?.role?.roletype === "Student" &&
-            (emp?.updatedBy?.id === authorid || (!emp?.updatedBy && emp?.createdBy?.id === authorid))
+        const teacherCourseIds = teacherCourses.map(course => course.id);
+
+        // Find all enrollments in teacher's courses
+        filteredEnrollments = enrollmentResponse.response.filter(
+          enrollment =>
+            teacherCourseIds.includes(enrollment.course?.id) &&
+            enrollment?.organization?.id === organizationid
         );
+
+        // Map enrollments to student data
+        allStudents = filteredEnrollments.map(enrollment => ({
+          id: enrollment.user?.id,
+          firstname: enrollment.user?.firstname,
+          lastname: enrollment.user?.lastname,
+          email: enrollment.user?.email,
+          phoneNumber: enrollment.user?.phoneNumber,
+          city: enrollment.user?.city,
+          state: enrollment.user?.state,
+          createdAt: enrollment.createdAt,
+          updatedAt: enrollment.updatedAt,
+          courseTitle: enrollment.course?.course_title || 'N/A',
+          courseId: enrollment.course?.id,
+          instructorName: enrollment.course?.updatedBy 
+            ? `${enrollment.course.updatedBy.firstname} ${enrollment.course.updatedBy.lastname}`
+            : enrollment.course?.createdBy
+            ? `${enrollment.course.createdBy.firstname} ${enrollment.course.createdBy.lastname}`
+            : 'N/A',
+          enrollmentId: enrollment.id,
+          courseCalendarTimeSlots: enrollment.courseCalendarTimeSlots,
+          enrollmentType: 'enrolled'
+        }));
       }
-      setStudents(studentsData);
-      setFilteredStudents(studentsData);
-      setStud(studentsFiltered); // Set this to the filtered student list
-      setFilteredStud(studentsFiltered); // Set this to the filtered student list
+
+      setStudents(allStudents);
+      setFilteredStudents(allStudents);
     } catch (error) {
       console.error("Error fetching Students:", error);
     }
   };
 
-  const fetchTimeSlots = async () => {
-    try {
-      const response = await get("coursecalendartimeslot");
-      setCourseCalendarTimeSlots(response.response);
-    } catch (error) {
-      console.error("Error fetching time slots:", error);
-    }
+  const handleChange = (e) => {
+    const query = e.target.value;
+    setSearchQuery(query);
+    filterStudents(query, courseFilter);
   };
 
-  const handleChange = (e) => {
-    setSearchQuery(e.target.value);
-    filterStudents(e.target.value, courseFilter);
-    filterStud(e.target.value);
+  const handleCourseFilterChange = (e) => {
+    const course = e.target.value;
+    setCourseFilter(course);
+    filterStudents(searchQuery, course);
   };
 
   const filterStudents = (query, course) => {
     const lowerCaseQuery = query.toLowerCase();
-    const filteredEmps = students.filter((emp) => {
-      const fullName = `${emp.user?.firstname || ""} ${
-        emp.user?.lastname || ""
-      }`
+    
+    const filtered = students.filter((student) => {
+      const fullName = `${student.firstname || ""} ${student.lastname || ""}`
         .trim()
         .toLowerCase();
-        const instructorFullName = `${
-          emp.course?.updatedBy?.firstname || emp.course?.createdBy?.firstname || ""
-        } ${
-          emp.course?.updatedBy?.lastname || emp.course?.createdBy?.lastname || ""
-        }`
-          .trim()
-          .toLowerCase();
-        
-      const email = emp.user?.email?.toLowerCase() || "";
-      const city = emp.city?.email?.toLowerCase() || "";
-      const state = emp.state?.email?.toLowerCase() || "";
-      const phoneNumber = emp.user?.phoneNumber?.toLowerCase() || "";
-      const courseTitle = emp.course?.course_title?.toLowerCase() || "";
+      const email = student.email?.toLowerCase() || "";
+      const city = student.city?.toLowerCase() || "";
+      const state = student.state?.toLowerCase() || "";
+      const phoneNumber = student.phoneNumber?.toLowerCase() || "";
+      const courseTitle = student.courseTitle?.toLowerCase() || "";
+      const instructorName = student.instructorName?.toLowerCase() || "";
 
       const matchesSearchQuery =
         fullName.includes(lowerCaseQuery) ||
-        instructorFullName.includes(lowerCaseQuery) ||
         email.includes(lowerCaseQuery) ||
         city.includes(lowerCaseQuery) ||
         state.includes(lowerCaseQuery) ||
         phoneNumber.includes(lowerCaseQuery) ||
         courseTitle.includes(lowerCaseQuery) ||
-        (lowerCaseQuery === "online" && emp.courseCalendarTimeSlots === null) ||
-        (lowerCaseQuery === "offline" && emp.courseCalendarTimeSlots !== null);
+        instructorName.includes(lowerCaseQuery) ||
+        (lowerCaseQuery === "online" && student.courseCalendarTimeSlots === null) ||
+        (lowerCaseQuery === "offline" && student.courseCalendarTimeSlots !== null);
 
       const matchesCourseFilter = course
-        ? emp.course.course_title.toLowerCase().includes(course.toLowerCase())
+        ? courseTitle.includes(course.toLowerCase())
         : true;
 
       return matchesSearchQuery && matchesCourseFilter;
     });
-    setFilteredStudents(filteredEmps);
+
+    setFilteredStudents(filtered);
     setCurrentPage(1);
   };
-
-  const filterStud = (query) => {
-    const lowerCaseQuery = query.toLowerCase();
-    const filteredEmps = (Array.isArray(stud) ? stud : []).filter((emp) => {
-      const fullName = `${emp.firstname || ""} ${emp.lastname || ""}`
-        .trim()
-        .toLowerCase();
-
-      const matchesSearchQuery =
-        fullName.includes(lowerCaseQuery) ||
-        (emp.email && emp.email.toLowerCase().includes(lowerCaseQuery)) ||
-        (emp.city && emp.city.toLowerCase().includes(lowerCaseQuery)) ||
-        (emp.state && emp.state.toLowerCase().includes(lowerCaseQuery)) ||
-        (emp.phoneNumber &&
-          emp.phoneNumber.toLowerCase().includes(lowerCaseQuery)) ||
-        (lowerCaseQuery === "online" && emp.courseCalendarTimeSlots === null) ||
-        (lowerCaseQuery === "offline" && emp.courseCalendarTimeSlots !== null);
-
-      return matchesSearchQuery;
-    });
-    setFilteredStud(filteredEmps);
-    setCurrentPage(1);
-  };
-
-  const mergedData = [...filteredStudents, ...filteredStud];
-  mergedData.sort((a, b) => {
-    if (a.updatedAt < b.updatedAt) return -1;
-    if (a.updatedAt > b.updatedAt) return 1;
-    return 0;
-  });
 
   const requestSort = (key) => {
     let direction = 'ascending';
     if (sortConfig.key === key && sortConfig.direction === 'ascending') {
       direction = 'descending';
     }
-  
     setSortConfig({ key, direction });
   };
-  const sortedData = [...mergedData].sort((a, b) => {
-    if (a[sortConfig.key] < b[sortConfig.key]) {
+
+  const sortedData = [...filteredStudents].sort((a, b) => {
+    let aValue = a[sortConfig.key];
+    let bValue = b[sortConfig.key];
+
+    // Handle null/undefined values
+    if (!aValue) aValue = '';
+    if (!bValue) bValue = '';
+
+    // Convert to lowercase for string comparison
+    if (typeof aValue === 'string') aValue = aValue.toLowerCase();
+    if (typeof bValue === 'string') bValue = bValue.toLowerCase();
+
+    if (aValue < bValue) {
       return sortConfig.direction === 'ascending' ? -1 : 1;
     }
-    if (a[sortConfig.key] > b[sortConfig.key]) {
+    if (aValue > bValue) {
       return sortConfig.direction === 'ascending' ? 1 : -1;
     }
     return 0;
   });
-    
 
   const indexOfLastEmp = currentPage * studentsPerPage;
   const indexOfFirstEmp = indexOfLastEmp - studentsPerPage;
-  // const currentEmps = mergedData.slice(indexOfFirstEmp, indexOfLastEmp);
   const currentEmps = sortedData.slice(indexOfFirstEmp, indexOfLastEmp);
 
-
-  async function handleDelete(Id) {
-    try {
-      await del(`users/${Id}`);
-      fetchStudents();
-    } catch (error) {
-      console.error("Error deleting student:", error);
+  async function handleDelete(id) {
+    if (window.confirm("Are you sure you want to delete this student?")) {
+      try {
+        await del(`users/${id}`);
+        fetchStudents();
+      } catch (error) {
+        console.error("Error deleting student:", error);
+        alert("Failed to delete student. Please try again.");
+      }
     }
   }
 
   const getPageNumbers = () => {
-    const totalPages = Math.ceil(mergedData.length / studentsPerPage);
+    const totalPages = Math.ceil(sortedData.length / studentsPerPage);
     const pageNumbers = [];
     const maxVisiblePages = 5;
 
@@ -215,18 +267,25 @@ function StudentsGeneric() {
   };
 
   const handleNext = () => {
-    if (currentPage < Math.ceil(mergedData.length / studentsPerPage)) {
+    if (currentPage < Math.ceil(sortedData.length / studentsPerPage)) {
       setCurrentPage(currentPage + 1);
     }
   };
+
   const renderDate = (createdDate) => {
+    if (!createdDate) return 'N/A';
     const date = new Date(createdDate);
     return date.toISOString().split("T")[0];
   };
+
   const handleRowsPerPageChange = (e) => {
     setStudentsPerPage(Number(e.target.value));
     setCurrentPage(1);
   };
+
+  // Get unique courses for filter dropdown
+  const uniqueCourses = [...new Set(students.map(s => s.courseTitle))].filter(c => c && c !== 'Not Enrolled');
+
   return (
     <DashboardContent pageTitle="List of Students">
       <div>
@@ -236,12 +295,26 @@ function StudentsGeneric() {
               type="text"
               name="name"
               value={searchQuery}
-              placeholder="Search ..."
+              placeholder="Search by name, email, phone, city, state, course, or instructor..."
               className="form-control"
               onChange={handleChange}
             />
           </Col>
-          <Col md={4} className="form-group"></Col>
+          <Col md={4} className="form-group">
+            <Form.Control
+              as="select"
+              value={courseFilter}
+              onChange={handleCourseFilterChange}
+              className="form-control"
+            >
+              <option value="">All Courses</option>
+              {uniqueCourses.map((course, index) => (
+                <option key={index} value={course}>
+                  {course}
+                </option>
+              ))}
+            </Form.Control>
+          </Col>
           <Col md={{ span: 3, offset: 1 }}>
             <Button
               type="button"
@@ -280,113 +353,141 @@ function StudentsGeneric() {
           >
             <thead>
               <tr>
-                {/* <th>Course</th>
-                <th>Instructor</th> */}
-                {/* <th>Username</th> */}
                 <th
-  onClick={() => requestSort('firstname')}
-  className={sortConfig.key === 'firstname' ? sortConfig.direction : ''}
->
-  Name
-  {sortConfig.key === 'firstname' ? (
-    sortConfig.direction === 'ascending' ? ' ↑' : ' ↓'
-  ) : null}
-</th>
-<th
-  onClick={() => requestSort('email')}
-  className={sortConfig.key === 'email' ? sortConfig.direction : ''}
->
-  E-mail
-  {sortConfig.key === 'email' ? (
-    sortConfig.direction === 'ascending' ? ' ↑' : ' ↓'
-  ) : null}
-</th>
-<th
-  onClick={() => requestSort('phoneNumber')}
-  className={sortConfig.key === 'phoneNumber' ? sortConfig.direction : ''}
->
-  Phone
-  {sortConfig.key === 'phoneNumber' ? (
-    sortConfig.direction === 'ascending' ? ' ↑' : ' ↓'
-  ) : null}
-</th>
-<th
-  onClick={() => requestSort('city')}
-  className={sortConfig.key === 'city' ? sortConfig.direction : ''}
->
-  City
-  {sortConfig.key === 'city' ? (
-    sortConfig.direction === 'ascending' ? ' ↑' : ' ↓'
-  ) : null}
-</th>
-<th
-  onClick={() => requestSort('state')}
-  className={sortConfig.key === 'state' ? sortConfig.direction : ''}
->
-  State
-  {sortConfig.key === 'state' ? (
-    sortConfig.direction === 'ascending' ? ' ↑' : ' ↓'
-  ) : null}
-</th>
-<th
-  onClick={() => requestSort('createdAt')}
-  className={sortConfig.key === 'createdAt' ? sortConfig.direction : ''}
->
-  Assigned On
-  {sortConfig.key === 'createdAt' ? (
-    sortConfig.direction === 'ascending' ? ' ↑' : ' ↓'
-  ) : null}
-</th>
-
+                  onClick={() => requestSort('firstname')}
+                  style={{ cursor: 'pointer' }}
+                  className={sortConfig.key === 'firstname' ? sortConfig.direction : ''}
+                >
+                  Name
+                  {sortConfig.key === 'firstname' ? (
+                    sortConfig.direction === 'ascending' ? ' ↑' : ' ↓'
+                  ) : null}
+                </th>
+                <th
+                  onClick={() => requestSort('email')}
+                  style={{ cursor: 'pointer' }}
+                  className={sortConfig.key === 'email' ? sortConfig.direction : ''}
+                >
+                  E-mail
+                  {sortConfig.key === 'email' ? (
+                    sortConfig.direction === 'ascending' ? ' ↑' : ' ↓'
+                  ) : null}
+                </th>
+                <th
+                  onClick={() => requestSort('phoneNumber')}
+                  style={{ cursor: 'pointer' }}
+                  className={sortConfig.key === 'phoneNumber' ? sortConfig.direction : ''}
+                >
+                  Phone
+                  {sortConfig.key === 'phoneNumber' ? (
+                    sortConfig.direction === 'ascending' ? ' ↑' : ' ↓'
+                  ) : null}
+                </th>
+                <th
+                  onClick={() => requestSort('courseTitle')}
+                  style={{ cursor: 'pointer' }}
+                  className={sortConfig.key === 'courseTitle' ? sortConfig.direction : ''}
+                >
+                  Course
+                  {sortConfig.key === 'courseTitle' ? (
+                    sortConfig.direction === 'ascending' ? ' ↑' : ' ↓'
+                  ) : null}
+                </th>
+                <th
+                  onClick={() => requestSort('instructorName')}
+                  style={{ cursor: 'pointer' }}
+                  className={sortConfig.key === 'instructorName' ? sortConfig.direction : ''}
+                >
+                  Instructor
+                  {sortConfig.key === 'instructorName' ? (
+                    sortConfig.direction === 'ascending' ? ' ↑' : ' ↓'
+                  ) : null}
+                </th>
+                <th
+                  onClick={() => requestSort('city')}
+                  style={{ cursor: 'pointer' }}
+                  className={sortConfig.key === 'city' ? sortConfig.direction : ''}
+                >
+                  City
+                  {sortConfig.key === 'city' ? (
+                    sortConfig.direction === 'ascending' ? ' ↑' : ' ↓'
+                  ) : null}
+                </th>
+                <th
+                  onClick={() => requestSort('state')}
+                  style={{ cursor: 'pointer' }}
+                  className={sortConfig.key === 'state' ? sortConfig.direction : ''}
+                >
+                  State
+                  {sortConfig.key === 'state' ? (
+                    sortConfig.direction === 'ascending' ? ' ↑' : ' ↓'
+                  ) : null}
+                </th>
+                <th
+                  onClick={() => requestSort('createdAt')}
+                  style={{ cursor: 'pointer' }}
+                  className={sortConfig.key === 'createdAt' ? sortConfig.direction : ''}
+                >
+                  Enrolled On
+                  {sortConfig.key === 'createdAt' ? (
+                    sortConfig.direction === 'ascending' ? ' ↑' : ' ↓'
+                  ) : null}
+                </th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody id="requestedStudents">
-              {currentEmps.map((emp, index) => (
-                <tr key={index}>
-                  <td>
-                    {emp.user?.firstname || emp.firstname}{" "}
-                    {emp.user?.lastname || emp.lastname}
-                  </td>
-                  <td>{emp.user?.email || emp.email}</td>
-                  <td>{emp.user?.phoneNumber || emp.phoneNumber}</td>
-                  <td>{emp.user?.city || emp.city}</td>
-                  <td>{emp.user?.state || emp.state}</td>
-                  <td>{renderDate(emp.createdAt)}</td>
-                  <td>
-                    <i
-                      onClick={() =>
-                        (window.location =
-                          "/coursecohort?id=" +
-                          (emp.user ? emp.user.id : emp.id))
-                      }
-                      className="fa-solid fa-users-rectangle"
-                      style={{ paddingRight: "10px" }}
-                    ></i>
-                    {emp.courseCalendarTimeSlots === null ? (
+              {currentEmps.length > 0 ? (
+                currentEmps.map((student, index) => (
+                  <tr key={`${student.id}-${student.enrollmentId || index}`}>
+                    <td>{student.firstname} {student.lastname}</td>
+                    <td>{student.email}</td>
+                    <td>{student.phoneNumber || 'N/A'}</td>
+                    <td>
+                      {student.courseTitle}
+                      {student.courseCalendarTimeSlots ? (
+                        <span className="badge bg-success ms-2">Offline</span>
+                      ) : student.courseTitle !== 'Not Enrolled' ? (
+                        <span className="badge bg-primary ms-2">Online</span>
+                      ) : null}
+                    </td>
+                    <td>{student.instructorName}</td>
+                    <td>{student.city || 'N/A'}</td>
+                    <td>{student.state || 'N/A'}</td>
+                    <td>{renderDate(student.createdAt)}</td>
+                    <td>
                       <i
                         onClick={() =>
-                          (window.location = "/editstudent?id=" + emp?.user?.id)
+                          (window.location = "/coursecohort?id=" + student.id)
                         }
-                        className="fa fa-edit"
-                        style={{ paddingRight: "10px" }}
+                        className="fa-solid fa-users-rectangle"
+                        style={{ paddingRight: "10px", cursor: "pointer" }}
+                        title="View Cohorts"
                       ></i>
-                    ) : (
                       <i
                         onClick={() =>
-                          (window.location = "/editstudent?id=" + emp?.id)
+                          (window.location = "/editstudent?id=" + student.id)
                         }
                         className="fa fa-edit"
-                        style={{ paddingRight: "10px" }}
+                        style={{ paddingRight: "10px", cursor: "pointer" }}
+                        title="Edit Student"
                       ></i>
-                    )}
-                    <i
-                      onClick={() => handleDelete(emp?.id)}
-                      className="fa-regular fa-trash-can"
-                    ></i>
+                      <i
+                        onClick={() => handleDelete(student.id)}
+                        className="fa-regular fa-trash-can"
+                        style={{ cursor: "pointer" }}
+                        title="Delete Student"
+                      ></i>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="9" className="text-center">
+                    No students found
                   </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </Table>
         </div>
@@ -422,13 +523,13 @@ function StudentsGeneric() {
           </ul>
           <Button
             className={`btn plain-btn ${
-              currentPage === Math.ceil(mergedData.length / studentsPerPage)
+              currentPage === Math.ceil(sortedData.length / studentsPerPage)
                 ? "disabled"
                 : ""
             }`}
             onClick={handleNext}
             disabled={
-              currentPage === Math.ceil(mergedData.length / studentsPerPage)
+              currentPage === Math.ceil(sortedData.length / studentsPerPage)
             }
           >
             Next

@@ -13,6 +13,8 @@ const CourseCalendar = () => {
   const [events, setEvents] = useState([]);
   const [content, setContent] = useState(null);
   const [showContent, setShowContent] = useState(false);
+  const userRole = localStorage.getItem("roletype")?.toLowerCase();
+  const isStudent = userRole === 'student';
   
   useEffect(() => {
     fetchCourseCalendar();
@@ -270,107 +272,109 @@ const CourseCalendar = () => {
     <DashboardContent pageTitle="Course Calendar">
       <div className="card dashboard-card-ten">
         <div className="card-body">
-          <Form onSubmit={handleSubmit} className="my-5">
-            <Row>
-              <Col md={4} xl={4} lg={4} xs={12} className="form-group">
-                <Form.Label>Start Date:</Form.Label>
-                <Form.Control 
-                  type="date" 
-                  name="start_date" 
-                  className="form-control" 
-                  value={courseData.start_date} 
-                  onChange={(e) => handleDateChange('start_date', e.target.value)} 
-                  required 
-                />
-              </Col>
-              <Col md={4} xl={4} lg={4} xs={12} className="form-group">
-                <Form.Label>End Date:</Form.Label>
-                <Form.Control 
-                  type="date" 
-                  name="end_date" 
-                  className="form-control" 
-                  value={courseData.end_date} 
-                  onChange={(e) => handleDateChange('end_date', e.target.value)} 
-                  min={courseData.start_date} 
-                  required
-                />
-              </Col>
-            </Row>
-            <Row>
-              <Col md={4} xl={4} lg={4} xs={12} className="form-group">
-                <Form.Label>Course:</Form.Label>
-                <SelectField 
-                  options={optionsCourses} 
-                  placeholder="Select Course" 
-                  onChange={handleChangeCourses} 
-                  required
-                />
-              </Col>
-              <Col md={4} xl={4} lg={4} xs={12} className="form-group">
-                <Form.Label>Price:</Form.Label>
-                <Form.Control 
-                  type="text" 
-                  name="price" 
-                  className="form-control" 
-                  value={courseData.price} 
-                  onChange={handleInputChange} 
-                  required
-                />
-              </Col>
-            </Row>
-            {courseData.slots.map((slot, index) => (
-              <Row key={index}>
-                <h5 className='mt-4'>Time Slot {index + 1}:</h5>
-                <Col md={4} xl={4} lg={4} xs={12} className="form-group">
-                  <Form.Label>Start Time:</Form.Label>
-                  <Form.Control 
-                    type="time" 
-                    name="startTime" 
-                    className="form-control" 
-                    value={slot.startTime} 
-                    onChange={(e) => handleSlotChange(index, e)} 
-                    required
-                  />            
-                </Col>
-                <Col md={4} xl={4} lg={4} xs={12} className="form-group">
-                  <Form.Label>End Time:</Form.Label>
-                  <Form.Control 
-                    type="time" 
-                    name="endTime" 
-                    className="form-control" 
-                    value={slot.endTime} 
-                    onChange={(e) => handleSlotChange(index, e)} 
-                    required
-                  />            
-                </Col>
-              </Row>
-            ))}
-            <Row>
-              <Col md={6}>
-                <Row>
-                  <Col md={4} xl={4} lg={4} xs={12} className="form-group">
-                    <Button 
-                      type="button" 
-                      className="mt-5 plain-btn" 
-                      onClick={handleAddSlot}
-                    >
-                      Add Time Slot
-                    </Button>
-                  </Col>
-                </Row>
-                <Row>
-                  <Col md={4} xl={4} lg={4} xs={12} className="form-group">
-                    <Button 
-                      type="submit" 
-                      className="mt-5 btn-fill-lg btn-gradient-yellow btn-hover-bluedark"
-                    >
-                      Submit
-                    </Button>
-                  </Col>
-                </Row>
-              </Col>            
-            </Row>
-          </Form>
+          {!isStudent && (
+  <Form onSubmit={handleSubmit} className="my-5">
+    <Row>
+      <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+        <Form.Label>Start Date:</Form.Label>
+        <Form.Control 
+          type="date" 
+          name="start_date" 
+          className="form-control" 
+          value={courseData.start_date} 
+          onChange={(e) => handleDateChange('start_date', e.target.value)} 
+          required 
+        />
+      </Col>
+      <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+        <Form.Label>End Date:</Form.Label>
+        <Form.Control 
+          type="date" 
+          name="end_date" 
+          className="form-control" 
+          value={courseData.end_date} 
+          onChange={(e) => handleDateChange('end_date', e.target.value)} 
+          min={courseData.start_date} 
+          required
+        />
+      </Col>
+    </Row>
+    <Row>
+      <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+        <Form.Label>Course:</Form.Label>
+        <SelectField 
+          options={optionsCourses} 
+          placeholder="Select Course" 
+          onChange={handleChangeCourses} 
+          required
+        />
+      </Col>
+      <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+        <Form.Label>Price:</Form.Label>
+        <Form.Control 
+          type="text" 
+          name="price" 
+          className="form-control" 
+          value={courseData.price} 
+          onChange={handleInputChange} 
+          required
+        />
+      </Col>
+    </Row>
+    {courseData.slots.map((slot, index) => (
+      <Row key={index}>
+        <h5 className='mt-4'>Time Slot {index + 1}:</h5>
+        <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+          <Form.Label>Start Time:</Form.Label>
+          <Form.Control 
+            type="time" 
+            name="startTime" 
+            className="form-control" 
+            value={slot.startTime} 
+            onChange={(e) => handleSlotChange(index, e)} 
+            required
+          />            
+        </Col>
+        <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+          <Form.Label>End Time:</Form.Label>
+          <Form.Control 
+            type="time" 
+            name="endTime" 
+            className="form-control" 
+            value={slot.endTime} 
+            onChange={(e) => handleSlotChange(index, e)} 
+            required
+          />            
+        </Col>
+      </Row>
+    ))}
+    <Row>
+      <Col md={6}>
+        <Row>
+          <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+            <Button 
+              type="button" 
+              className="mt-5 plain-btn" 
+              onClick={handleAddSlot}
+            >
+              Add Time Slot
+            </Button>
+          </Col>
+        </Row>
+        <Row>
+          <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+            <Button 
+              type="submit" 
+              className="mt-5 btn-fill-lg btn-gradient-yellow btn-hover-bluedark"
+            >
+              Submit
+            </Button>
+          </Col>
+        </Row>
+      </Col>            
+    </Row>
+  </Form>
+)}
         
           <Calendar
             tileContent={({ date, view }) => {

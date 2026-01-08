@@ -4,7 +4,7 @@ import 'react-toastify/dist/ReactToastify.css';
 
 // Define the base URL of your REST API
 
-//const BASE_URL = "http://localhost:25098/";
+// const BASE_URL = "http://localhost:25098/";
 const BASE_URL = "https://api.campusplus360.in/";
 
 // Function to handle HTTP GET requests

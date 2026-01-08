@@ -49,6 +49,9 @@ function CreateAssessment() {
   const [newLessonFormData, setLessonFormData] = useState({
     lesson_title: "",
   });
+  const [isDraft, setIsDraft] = useState(false);
+  const [isPublished, setIsPublished] = useState(false);
+  
   useEffect(() => {
     fetchCourseOptions();
     fetchExistingAssessments();
@@ -415,6 +418,10 @@ function CreateAssessment() {
   const handleSubmit = async (e) => {
     debugger
     e.preventDefault();
+     if (!isDraft && !isPublished) {
+      toast.error('Please select either Draft or Publish before submitting.');
+      return;
+    }
     try {
       const roleid = localStorage.getItem("roleid");
       const roletype = localStorage.getItem("roletype");
@@ -436,10 +443,12 @@ function CreateAssessment() {
         assessmentCluster: assessmentCluster,
         courseCluster: CourseCluster,
         role: roleid,
-        createdBy: localStorage.getItem("authorid"),
-        academicYear: localStorage.getItem("academicYear")
+        createdBy: authorid,
+        academicYear: localStorage.getItem("academicYear"),
+        isDraft: isDraft,
+        isPublished: isPublished,
+        status: isPublished
       };
-
       const responseData = await post("assessment", formDataWithAnswer);
       if (responseData.statusCode === 201) {
         toast.success("Created Successfully", {
@@ -522,7 +531,7 @@ function CreateAssessment() {
       console.error('Error fetching Unit options:', error);
     }
   };
-  return (
+   return (
     <DashboardContent pageTitle="Create Question - Multiple Choice">
       <Row>
         <Col md={12}>
@@ -539,9 +548,8 @@ function CreateAssessment() {
                 </Col>
               </Row>
               <Row>
-                {selectedOptionCourses && ( // Render module select box only if course is selected
+                {selectedOptionCourses && (
                   <Col md={6} xl={6} lg={6} xs={12} className="form-group">
-                    {/* <Form.Label>Module:</Form.Label> */}
                     <CustomSelectField
                       options={optionsModuleCourse}
                       placeholder="Select Module"
@@ -552,10 +560,8 @@ function CreateAssessment() {
                     />
                   </Col>
                 )}
-                {selectedOptionModule && ( // Render unit select box only if module is selected */} */}
+                {selectedOptionModule && (
                   <Col md={6} xl={6} lg={6} xs={12} className="form-group">
-                    {/* <Form.Label>Unit:</Form.Label> */}
-                    {/* <SelectField options={optionsUnitModule} placeholder="Select Unit" onChange={handleChangeUnit} /> */}
                     <UnitSelectField
                       options={optionsUnitModule}
                       placeholder="Select Unit"
@@ -566,42 +572,47 @@ function CreateAssessment() {
                     />
                   </Col>
                 )}
-                {selectedOptionUnit && ( // Render unit select box only if module is selected */} */}
+                {selectedOptionUnit && (
                   <Col md={6} xl={6} lg={6} xs={12} className="form-group">
-                    <LessonSelectField options={optionsLessonUnit} placeholder="Select Lesson" onChange={handleChangeLesson} selected={formData.lms} isSearchable handleLessonSubmit={handleLessonSubmit}></LessonSelectField>
-
-                    {/* <Form.Label>Lesson:</Form.Label>
-                    <SelectField
-                      options={optionsLessonUnit}
-                      placeholder="Select Lesson"
-                      onChange={handleChangeLesson}
-                    /> */}
-                    {/* <UnitSelectField  options={optionsUnitModule} placeholder="Select Unit" onChange={handleChangeUnit} selected={formData.coursechapter} isSearchable handleUnitSubmit={handleUnitSubmit}/> */}
+                    <LessonSelectField 
+                      options={optionsLessonUnit} 
+                      placeholder="Select Lesson" 
+                      onChange={handleChangeLesson} 
+                      selected={formData.lms} 
+                      isSearchable 
+                      handleLessonSubmit={handleLessonSubmit}
+                    />
                   </Col>
                 )}
-                {selectedOptionCourses &&
-                <Col md={12} xl={12} lg={12} xs={12} className="form-group">
-                  <Form.Label>Assessment Title:</Form.Label>
-
-                  <SelectFieldQuiz
-                    options={existingAssessments}
-                    value={selectedAssessment}
-                    selectedAssessment={selectedAssessment}
-                    handleAssessmentChange={handleAssessmentChange}
-                    isSearchable
-                    selectedOptionCourses={selectedOptionCourses}
-                    selectedOptionModule={selectedOptionModule}
-                    selectedOptionUnit={selectedOptionUnit}
-                    selectedOptionLesson={selectedOptionLesson}
-                    handleQuizSubmit={handleQuizSubmit}
-                    placeholder="Select a Quiz"
-                  />
-                </Col>
-                }
+                {selectedOptionCourses && (
+                  <Col md={12} xl={12} lg={12} xs={12} className="form-group">
+                    <Form.Label>Assessment Title:</Form.Label>
+                    <SelectFieldQuiz
+                      options={existingAssessments}
+                      value={selectedAssessment}
+                      selectedAssessment={selectedAssessment}
+                      handleAssessmentChange={handleAssessmentChange}
+                      isSearchable
+                      selectedOptionCourses={selectedOptionCourses}
+                      selectedOptionModule={selectedOptionModule}
+                      selectedOptionUnit={selectedOptionUnit}
+                      selectedOptionLesson={selectedOptionLesson}
+                      handleQuizSubmit={handleQuizSubmit}
+                      placeholder="Select a Quiz"
+                    />
+                  </Col>
+                )}
                 <Col md={12} className="form-group">
-                  <Form.Group controlId="question">
+                  <Form.Group controlId="shortquestion">
                     <Form.Label>Short Question</Form.Label>
-                    <Form.Control className="form-control" name="shortquestion" placeholder="Enter Short Form of Question" type="text" value={formData.shortquestion} onChange={handleChange} />
+                    <Form.Control 
+                      className="form-control" 
+                      name="shortquestion" 
+                      placeholder="Enter Short Form of Question" 
+                      type="text" 
+                      value={formData.shortquestion} 
+                      onChange={handleChange} 
+                    />
                   </Form.Group>
                 </Col>
                 <Col md={12} className="form-group">
@@ -653,7 +664,7 @@ function CreateAssessment() {
                   </Form.Group>
                 </Col>
                 <Col md={6} xl={6} lg={6} xs={12} className="form-group">
-                  <Form.Group >
+                  <Form.Group>
                     <Form.Label>Answer 4</Form.Label>
                     <QuillEditor
                       name="answer4"
@@ -676,8 +687,8 @@ function CreateAssessment() {
                     />
                   </Form.Group>
                 </Col>
-                </Row>
-                <Row>
+              </Row>
+              <Row>
                 <Col md={6} xl={6} lg={6} xs={12} className="mt-4">
                   <Form.Label>Correct Answer</Form.Label>
                   <Form.Group className="mt-3">
@@ -723,7 +734,6 @@ function CreateAssessment() {
                     />
                   </Form.Group>
                 </Col>
-                
                 <Col md={4} xl={4} lg={4} xs={12} className="form-group">
                   <Form.Group className="form-group">
                     <Form.Label>Difficulty Level</Form.Label>
@@ -758,6 +768,36 @@ function CreateAssessment() {
                       }
                     />
                   </Form.Group>
+                </Col>
+              </Row>
+              <Row>
+                <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+                  <Form.Label>Draft:</Form.Label>
+                  <Form.Check 
+                    type="radio" 
+                    name="draftorpublish"
+                    checked={isDraft} 
+                    onChange={(e) => {
+                      setIsDraft(e.target.checked);
+                      if (e.target.checked) {
+                        setIsPublished(false);
+                      }
+                    }} 
+                  />
+                </Col>
+                <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+                  <Form.Label>Publish:</Form.Label>
+                  <Form.Check 
+                    type="radio"
+                    name="draftorpublish"
+                    checked={isPublished} 
+                    onChange={(e) => {
+                      setIsPublished(e.target.checked);
+                      if (e.target.checked) {
+                        setIsDraft(false);
+                      }
+                    }} 
+                  />
                 </Col>
               </Row>
               <Row>

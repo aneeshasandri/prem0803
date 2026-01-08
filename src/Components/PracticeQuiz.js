@@ -28,6 +28,9 @@ function PracticeQuiz() {
   const [selectedOptionTopic, setSelectedOptionTopic] = useState(null);
   const [optionsSubTopic, setOptionsSubTopic] = useState([]);
   const [selectedOptionSubTopic, setSelectedOptionSubTopic] = useState(null);
+  // NEW: Draft and Publish state
+  const [isDraft, setIsDraft] = useState(false);
+  const [isPublished, setIsPublished] = useState(false);
 
   const authorid = localStorage.getItem("authorid");
 
@@ -553,6 +556,13 @@ function PracticeQuiz() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    
+    // NEW: Validation for Draft/Publish
+    if (!isDraft && !isPublished) {
+      toast.error('Please select either Draft or Publish before submitting.');
+      return;
+    }
+    
     try {
       const organizationid = localStorage.getItem("organizationid");
       const quizResponse = await post("assessmentquiz", {
@@ -560,7 +570,11 @@ function PracticeQuiz() {
         organization: organizationid,
         type: "Practice",
         createdBy: authorid,
-        academicYear: localStorage.getItem("academicYear")
+        academicYear: localStorage.getItem("academicYear"),
+        // NEW: Draft and Publish fields
+        isDraft: isDraft,
+        isPublished: isPublished,
+        status: isPublished
       });
       if (quizResponse.statusCode === 201) {
         toast.success("Created Successfully", {
@@ -689,6 +703,37 @@ function PracticeQuiz() {
                       </option>
                     ))}
                   </Form.Control>
+                </Col>
+              </Row>
+              {/* NEW: Draft and Publish Radio Buttons */}
+              <Row>
+                <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+                  <Form.Label>Draft:</Form.Label>
+                  <Form.Check 
+                    type="radio" 
+                    name="draftorpublish"
+                    checked={isDraft} 
+                    onChange={(e) => {
+                      setIsDraft(e.target.checked);
+                      if (e.target.checked) {
+                        setIsPublished(false);
+                      }
+                    }} 
+                  />
+                </Col>
+                <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+                  <Form.Label>Publish:</Form.Label>
+                  <Form.Check 
+                    type="radio"
+                    name="draftorpublish"
+                    checked={isPublished} 
+                    onChange={(e) => {
+                      setIsPublished(e.target.checked);
+                      if (e.target.checked) {
+                        setIsDraft(false);
+                      }
+                    }} 
+                  />
                 </Col>
               </Row>
               <Row>

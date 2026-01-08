@@ -10,6 +10,10 @@ function RandomQuiz(){
     const [existingAssessments, setExistingAssessments] = useState([]); 
     const [selectedAssessment, setSelectedAssessment] = useState(null);
     const [standardQuizQuestions, setStandardQuizQuestions] = useState([]);
+    // NEW: Draft and Publish state
+    const [isDraft, setIsDraft] = useState(false);
+    const [isPublished, setIsPublished] = useState(false);
+    
     const authorid = localStorage.getItem("authorid");
 
     useEffect(() => {
@@ -80,6 +84,12 @@ function RandomQuiz(){
     const handleSubmit = async (e) => {
         e.preventDefault();
         
+        // NEW: Validation for Draft/Publish
+        if (!isDraft && !isPublished) {
+            toast.error('Please select either Draft or Publish before submitting.');
+            return;
+        }
+        
         try {
             const organizationid = localStorage.getItem("organizationid");
             const questionsCount = parseInt(formData.questionscount) || 0;
@@ -130,7 +140,12 @@ function RandomQuiz(){
                 questions: selectedQuestions, // Attach the randomly selected questions
                 organization: organizationid,
                 type: "Random",
-                createdBy: authorid
+                createdBy: authorid,
+                academicYear: localStorage.getItem("academicYear"),
+                // NEW: Draft and Publish fields
+                isDraft: isDraft,
+                isPublished: isPublished,
+                status: isPublished
             });
 
             if(quizResponse.statusCode === 201){
@@ -230,6 +245,37 @@ function RandomQuiz(){
                                                 }
                                                 min="1"
                                                 required
+                                            />
+                                        </Col>
+                                    </Row>
+                                    {/* NEW: Draft and Publish Radio Buttons */}
+                                    <Row>
+                                        <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+                                            <Form.Label>Draft:</Form.Label>
+                                            <Form.Check 
+                                                type="radio" 
+                                                name="draftorpublish"
+                                                checked={isDraft} 
+                                                onChange={(e) => {
+                                                    setIsDraft(e.target.checked);
+                                                    if (e.target.checked) {
+                                                        setIsPublished(false);
+                                                    }
+                                                }} 
+                                            />
+                                        </Col>
+                                        <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+                                            <Form.Label>Publish:</Form.Label>
+                                            <Form.Check 
+                                                type="radio"
+                                                name="draftorpublish"
+                                                checked={isPublished} 
+                                                onChange={(e) => {
+                                                    setIsPublished(e.target.checked);
+                                                    if (e.target.checked) {
+                                                        setIsDraft(false);
+                                                    }
+                                                }} 
                                             />
                                         </Col>
                                     </Row>
