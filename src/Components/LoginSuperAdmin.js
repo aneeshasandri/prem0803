@@ -12,6 +12,8 @@ function LoginSuperAdmin() {
   const [isVisible, setIsVisible] = useState(false);
   const [redirectUrl, setRedirectUrl] = useState("");
   const [currentOrganizationId, setCurrentOrganizationId] = useState("");
+  const [organizationName, setOrganizationName] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
   
   const queryParams = new URLSearchParams(window.location.search);
   const redirectUrlParam = queryParams.get('redirectUrl');
@@ -19,13 +21,30 @@ function LoginSuperAdmin() {
   const courseType = queryParams.get('courseType');
   
   useEffect(() => {
-    const orgId = localStorage.getItem("organizationid");
-    if (orgId && orgId !== "undefined" && orgId !== null) {
-      setCurrentOrganizationId(orgId);
-      console.log("Current Organization ID:", orgId);
-    } else {
-      toast.error("Organization not detected. Please refresh the page.");
-    }
+    const initializeOrganization = async () => {
+      const orgId = localStorage.getItem("organizationid");
+      
+      if (orgId && orgId !== "undefined" && orgId !== null) {
+        setCurrentOrganizationId(orgId);
+        
+        // Fetch organization name to display
+        try {
+          const response = await get("organization");
+          const org = response.response.find(o => o.id === orgId);
+          if (org) {
+            setOrganizationName(org.adminOrganization);
+          }
+        } catch (error) {
+          console.error("Error fetching organization:", error);
+        }
+        
+        console.log("Current Organization ID:", orgId);
+      } else {
+        toast.error("Organization not detected. Please refresh the page.");
+      }
+    };
+    
+    initializeOrganization();
     
     if (redirectUrlParam) {
       setRedirectUrl(redirectUrlParam); 
@@ -51,60 +70,89 @@ function LoginSuperAdmin() {
       return;
     }
 
+    if (!email || !email.trim()) {
+      toast.error("Please enter your email address.");
+      return;
+    }
+
+    setIsLoading(true);
+
     try {
       const response = await get("users");
       
       if (!response || !response.response || !Array.isArray(response.response)) {
         toast.error("Unable to fetch users. Please try again.");
+        setIsLoading(false);
         return;
       }
       
+      // ✅ CRITICAL: Find user with matching email AND organization
       const responseData = response.response.filter(
         (user) => user.email === email && user.organization?.id === currentOrganizationId
       );
       
-      if (responseData.length > 0) {
-        const user = responseData[0];
+      if (responseData.length === 0) {
+        // Check if email exists in OTHER organizations
+        const emailExistsElsewhere = response.response.some(
+          (user) => user.email === email && user.organization?.id !== currentOrganizationId
+        );
         
-        if (user.organization?.id !== currentOrganizationId) {
-          toast.error("Email not found in this organization. Please check and try again.");
-          return;
-        }
-        
-        // ✅ ONLY store logo, DON'T overwrite organizationid!
-        if (user.organization?.logo) {
-          localStorage.setItem("logo", user.organization.logo);
-        }
-        
-        if (user && user.isloginfirsttime) {
-          const otpResponse = await post("/auth/send-email-otp", {
-            logo: user.organization?.logo || localStorage.getItem("logo"),
-            email: email,
-            organizationId: currentOrganizationId
-          });
-          
-          if (otpResponse.statusCode === 201) {
-            toast.success("OTP sent to your Mail", {
-              onClose: () => {
-                const otpRedirect = redirectUrl 
-                  ? `/otp?email=${email}&redirectUrl=${encodeURIComponent(redirectUrl)}`
-                  : `/otp?email=${email}`;
-                window.location.href = otpRedirect;
-              },
-            });
-          } else {
-            toast.error(otpResponse.response || "Failed to send OTP");
-          }
+        if (emailExistsElsewhere) {
+          toast.error(
+            `This email is registered with a different organization. Please use the correct website URL for your organization.`
+          );
         } else {
-          setShowPassword(true);
-          setIsContinueClicked(true);
+          toast.error("Email not found. Please check and try again.");
+        }
+        setIsLoading(false);
+        return;
+      }
+      
+      const user = responseData[0];
+      
+      // Double-check organization match
+      if (user.organization?.id !== currentOrganizationId) {
+        toast.error(
+          `Access denied. This account belongs to "${user.organization?.adminOrganization || 'another organization'}". You are currently on "${organizationName}".`
+        );
+        setIsLoading(false);
+        return;
+      }
+      
+      // ✅ Store logo, DON'T overwrite organizationid!
+      if (user.organization?.logo) {
+        localStorage.setItem("logo", user.organization.logo);
+      }
+      
+      if (user && user.isloginfirsttime) {
+        const otpResponse = await post("/auth/send-email-otp", {
+          logo: user.organization?.logo || localStorage.getItem("logo"),
+          email: email,
+          organizationId: currentOrganizationId
+        });
+        
+        if (otpResponse.statusCode === 201) {
+          toast.success("OTP sent to your email", {
+            onClose: () => {
+              const otpRedirect = redirectUrl 
+                ? `/otp?email=${email}&redirectUrl=${encodeURIComponent(redirectUrl)}`
+                : `/otp?email=${email}`;
+              window.location.href = otpRedirect;
+            },
+          });
+        } else {
+          toast.error(otpResponse.response || "Failed to send OTP");
         }
       } else {
-        toast.error("Email not found in this organization. Please check and try again.");
+        setShowPassword(true);
+        setIsContinueClicked(true);
       }
+      
+      setIsLoading(false);
     } catch (error) {
       console.error("Error in handleContinue:", error);
       toast.error("Something went wrong. Please try again.");
+      setIsLoading(false);
     }
   };
 
@@ -123,6 +171,13 @@ function LoginSuperAdmin() {
       return;
     }
     
+    if (!email || !password) {
+      toast.error("Please enter both email and password.");
+      return;
+    }
+
+    setIsLoading(true);
+    
     try {
       const payload = {
         email: email,
@@ -130,18 +185,30 @@ function LoginSuperAdmin() {
         organizationId: currentOrganizationId
       };
       
-      console.log("Login payload:", payload);
+      console.log("Login attempt for organization:", currentOrganizationId);
       
       const responseData = await post("auth/login", payload);
 
       if (responseData.statusCode === 201) {
         if (responseData.response && responseData.response._id) {
-          // ✅ Verify organization matches
-          if (responseData.response.organization?._id !== currentOrganizationId) {
-            toast.error("Invalid organization access. This user belongs to a different organization.");
+          
+          // ✅ CRITICAL: Verify user belongs to current organization
+          const userOrgId = responseData.response.organization?._id || responseData.response.organization?.id;
+          
+          if (userOrgId !== currentOrganizationId) {
+            const userOrgName = responseData.response.organization?.adminOrganization || 'another organization';
+            toast.error(
+              `Access denied! Your account belongs to "${userOrgName}". You are trying to login to "${organizationName}". Please use the correct website.`
+            );
+            setIsLoading(false);
+            
+            // Clear any stored auth data
+            localStorage.removeItem("authorid");
+            localStorage.removeItem("roleid");
             return;
           }
           
+          // ✅ Organization matches - proceed with login
           if (responseData.response.organization) {
             localStorage.setItem("authorid", responseData.response._id);
             localStorage.setItem("authorname", responseData.response.firstname);
@@ -151,7 +218,7 @@ function LoginSuperAdmin() {
             localStorage.setItem("rolename", responseData.response.role.role);
             localStorage.setItem("logo", responseData.response.organization.logo);
             
-            // ✅ DON'T overwrite - URL organization ID should remain
+            // ✅ IMPORTANT: DON'T overwrite organizationid - domain-based ID should remain
             // localStorage.setItem("organizationid", responseData.response.organization._id);
             
             localStorage.setItem(
@@ -160,7 +227,7 @@ function LoginSuperAdmin() {
             );
             localStorage.setItem("websiteUrl", window.location.origin);
 
-            toast.success("Login Successful", {
+            toast.success(`Welcome to ${organizationName}!`, {
               onClose: () => {
                 if (redirectUrl) {
                   window.location.href = redirectUrl;
@@ -170,17 +237,23 @@ function LoginSuperAdmin() {
               },
             });
           } else {
-            toast.error("Organization not found");
+            toast.error("Organization data not found in response");
+            setIsLoading(false);
           }
         } else {
           toast.error("Invalid response from server");
+          setIsLoading(false);
         }
       } else {
-        toast.error(responseData.message || "Invalid credentials for this organization");
+        // Backend returned error
+        const errorMessage = responseData.message || "Invalid email or password for this organization";
+        toast.error(errorMessage);
+        setIsLoading(false);
       }
     } catch (error) {
       console.error("Login error:", error);
-      toast.error("Login failed. Please try again.");
+      toast.error("Login failed. Please check your credentials and try again.");
+      setIsLoading(false);
     }
   };
 
@@ -191,9 +264,9 @@ function LoginSuperAdmin() {
           <div className="login-box">
             <div className="item-logo">
               <p className="menulogoonlog">Login</p>
-              {currentOrganizationId && (
-                <p style={{fontSize: '10px', color: '#999', marginTop: '5px'}}>
-                  Org: {currentOrganizationId.substring(0, 8)}...
+              {organizationName && (
+                <p style={{fontSize: '12px', color: '#666', marginTop: '5px', fontWeight: '500'}}>
+                  {organizationName}
                 </p>
               )}
             </div>
@@ -202,13 +275,14 @@ function LoginSuperAdmin() {
                 <Form.Label>Email</Form.Label>
                 <Form.Control
                   className="form-control"
-                  type="text"
+                  type="email"
                   placeholder="Enter Email"
                   name="email"
                   value={email}
                   onChange={handleChange}
                   onKeyPress={handleEmailKeyPress}
-                  disabled={isContinueClicked}
+                  disabled={isContinueClicked || isLoading}
+                  required
                 />
               </Form.Group>
 
@@ -216,9 +290,9 @@ function LoginSuperAdmin() {
                 <Button
                   className="login-btn btn-fill-lg"
                   onClick={handleContinue}
-                  disabled={!currentOrganizationId}
+                  disabled={!currentOrganizationId || isLoading || !email}
                 >
-                  Continue
+                  {isLoading ? "Checking..." : "Continue"}
                 </Button>
               )} 
 
@@ -237,6 +311,8 @@ function LoginSuperAdmin() {
                       name="password"
                       value={password}
                       onChange={handleChange}
+                      disabled={isLoading}
+                      required
                     />
                     <span
                       onClick={toggleVisibility}
@@ -248,11 +324,15 @@ function LoginSuperAdmin() {
                         cursor: "pointer",
                       }}
                     >
-                      <i className="fa-regular fa-eye"></i>
+                      <i className={`fa-regular ${isVisible ? 'fa-eye-slash' : 'fa-eye'}`}></i>
                     </span>
                   </Form.Group>
-                  <Button type="submit" className="login-btn btn-fill-lg">
-                    Login
+                  <Button 
+                    type="submit" 
+                    className="login-btn btn-fill-lg"
+                    disabled={isLoading}
+                  >
+                    {isLoading ? "Logging in..." : "Login"}
                   </Button>
                 </>
               )} 
@@ -272,7 +352,17 @@ function LoginSuperAdmin() {
           </div>
         </div>
       </div>
-      <ToastContainer />
+      <ToastContainer 
+        position="top-right"
+        autoClose={3000}
+        hideProgressBar={false}
+        newestOnTop={false}
+        closeOnClick
+        rtl={false}
+        pauseOnFocusLoss
+        draggable
+        pauseOnHover
+      />
     </>
   );
 }
