@@ -465,6 +465,14 @@ function StudentsGeneric() {
                         title="View Cohorts"
                       ></i>
                       <i
+    onClick={() =>
+      (window.location = "/quizcohort?id=" + student.id)
+    }
+    className="fa-solid fa-clipboard-question"
+    style={{ paddingRight: "10px", cursor: "pointer" }}
+    title="View Quiz Cohorts"
+  ></i>
+                      <i
                         onClick={() =>
                           (window.location = "/editstudent?id=" + student.id)
                         }

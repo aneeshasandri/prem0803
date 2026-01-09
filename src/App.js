@@ -66,6 +66,8 @@ import Home from "./Components/Home";
 import CourseDetail from "./Components/CourseDetail";
 import MyCourses from "./Components/MyCourses";
 import Quiz from "./Components/Quiz";
+import EditQuizCohort from "./Components/EditQuizCohort.js";
+import QuizCohort from "./Components/QuizCohort.js";
 import LMS from "./Components/LMS";
 import PasswordChange from "./Components/PasswordChange";
 import SignUp from "./Components/SignUp";
@@ -141,15 +143,16 @@ useEffect(() => {
     try {
       setIsLoading(true);
       const currentURL = window.location.href;
-      const currentHostname = window.location.hostname; // e.g., "sigmaai.campusplus360.in"
+      const currentHostname = window.location.hostname; 
       
       // Handle localhost - default to Ascend
-      if (currentHostname.includes("localhost")) {
-        localStorage.setItem("organizationid", "6666934c93cc381129ed8d75"); // Ascend
-        await fetchOrganizationDetails();
-        setIsLoading(false);
-        return;
-      }
+     if (currentHostname.includes("localhost")) {
+  // ✅ Change default for local development
+  localStorage.setItem("organizationid", "69590b1afc876749446924a5"); 
+  await fetchOrganizationDetails();
+  setIsLoading(false);
+  return;
+}
 
       // Fetch all organizations
       const response = await get("/organization");
@@ -187,39 +190,44 @@ useEffect(() => {
       });
 
       if (matchingOrganization) {
-        const currentOrgId = localStorage.getItem("organizationid");
-        
-        console.log("✅ Organization matched:", matchingOrganization.adminOrganization);
-        
-        // ✅ CRITICAL: Always set correct organization based on domain
-        if (currentOrgId !== matchingOrganization._id) {
-          console.log(`🔄 Switching organization from ${currentOrgId} to ${matchingOrganization._id}`);
-          localStorage.setItem("organizationid", matchingOrganization._id);
-          
-          // If user is logged in but wrong organization, logout immediately
-          const loggedInUserId = localStorage.getItem("authorid");
-          if (loggedInUserId) {
-            console.warn("⚠️ Organization mismatch detected. Forcing logout...");
-            
-            // Clear ALL user data
-            localStorage.removeItem("authorid");
-            localStorage.removeItem("authorname");
-            localStorage.removeItem("authoremail");
-            localStorage.removeItem("roleid");
-            localStorage.removeItem("roletype");
-            localStorage.removeItem("rolename");
-            localStorage.removeItem("logo");
-            localStorage.removeItem("organizationname");
-            localStorage.removeItem("websiteUrl");
-            
-            // Redirect to login
-            window.location.href = "/login";
-            return;
-          }
-        }
-        
-        await fetchOrganizationDetails();
-      } else {
+  const currentOrgId = localStorage.getItem("organizationid");
+  
+  console.log("✅ Organization matched:", matchingOrganization.adminOrganization);
+  
+  // ✅ ALWAYS set correct organization ID FIRST
+  localStorage.setItem("organizationid", matchingOrganization._id);
+  
+  // ✅ Check if user needs logout (wrong org)
+  if (currentOrgId && currentOrgId !== matchingOrganization._id) {
+    const loggedInUserId = localStorage.getItem("authorid");
+    
+    if (loggedInUserId) {
+      console.warn("⚠️ Organization mismatch detected. Forcing logout...");
+      
+      // Clear user data but KEEP organizationid
+      localStorage.removeItem("authorid");
+      localStorage.removeItem("authorname");
+      localStorage.removeItem("authoremail");
+      localStorage.removeItem("roleid");
+      localStorage.removeItem("roletype");
+      localStorage.removeItem("rolename");
+      localStorage.removeItem("logo");
+      localStorage.removeItem("organizationname");
+      localStorage.removeItem("websiteUrl");
+      
+      // ✅ FETCH ORGANIZATION DETAILS BEFORE REDIRECT!
+      await fetchOrganizationDetails();
+      
+      // Now redirect
+      window.location.href = "/login";
+      return;
+    }
+  }
+  
+  // ✅ Normal flow - fetch organization details
+  await fetchOrganizationDetails();
+}
+       else {
         console.error("❌ No organization found for hostname:", currentHostname);
         console.error("Available domains:", organizations.map(o => o.domainurl));
         
@@ -237,7 +245,10 @@ useEffect(() => {
   };
 
   initializeOrganization();
-}, []); 
+}, []);
+
+
+
   const fetchOrganizationDetails = async () => {
     try {
       const organizationId = localStorage.getItem("organizationid");
@@ -443,6 +454,8 @@ useEffect(() => {
             <Route path="/bulkuploadquestions" element={<BulkUploadQuestion />} />
             <Route path="/bulkupload" element={<BulkUpload />} />
             <Route path="/alumni_profile" element={<Alumni />} />
+            <Route path="/quizcohort" element={<QuizCohort />} />
+            <Route path="/editquizcohort" element={<EditQuizCohort />} /> 
           </Route>
         </Routes>
       </BrowserRouter>

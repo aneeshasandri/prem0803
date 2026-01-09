@@ -119,6 +119,66 @@ function Sidebar({ isOpen, toggleSidebar }) {
         setActiveItemIndex(index === activeItemIndex ? null : index); 
     };
 
+    // Function to add "Add student to quiz" menu item
+    const addQuizCohortToMenu = (menuItems) => {
+        return menuItems.map(item => {
+            // Check if this is the Quiz/Assessment menu (check for common quiz menu names)
+            const isQuizMenu = item.activity_group?.name?.toLowerCase().includes('quiz') || 
+                               item.activity_group?.name?.toLowerCase().includes('assessment');
+            
+            if (isQuizMenu && item.activity) {
+                // Add "Add student to quiz" to the activities
+                const hasQuizCohort = item.activity.some(act => act.name?.toLowerCase() === 'add student to quiz');
+                
+                if (!hasQuizCohort) {
+                    return {
+                        ...item,
+                        activity: [
+                            ...item.activity,
+                            {
+                                _id: 'quiz-cohort-custom',
+                                name: 'Add student to quiz',
+                                url: '/quizcohort'
+                            }
+                        ]
+                    };
+                }
+            }
+            return item;
+        });
+    };
+
+    // Function to add "Add student to quiz" to super menu
+    const addQuizCohortToSuperMenu = (menuItems) => {
+        return menuItems.map(item => {
+            const isQuizMenu = item.activityGroup?.name?.toLowerCase().includes('quiz') || 
+                               item.activityGroup?.name?.toLowerCase().includes('assessment');
+            
+            if (isQuizMenu && item.activities) {
+                const hasQuizCohort = item.activities.some(act => act.name?.toLowerCase() === 'add student to quiz');
+                
+                if (!hasQuizCohort) {
+                    return {
+                        ...item,
+                        activities: [
+                            ...item.activities,
+                            {
+                                _id: 'quiz-cohort-custom',
+                                name: 'Add student to quiz',
+                                url: '/quizcohort'
+                            }
+                        ]
+                    };
+                }
+            }
+            return item;
+        });
+    };
+
+    // Apply the modifications to menu data
+    const modifiedMenuData = addQuizCohortToMenu(menuData);
+    const modifiedSuperMenuData = addQuizCohortToSuperMenu(superMenuData);
+
     return (
         <>
             <div className={`sidebar-main sidebar-menu-one sidebar-expand-md sidebar-expand-sm sidebar-color ${sidebarOpen || isOpen  ? 'sidebar-collapsed' : ''}`}>
@@ -141,7 +201,7 @@ function Sidebar({ isOpen, toggleSidebar }) {
             
                 <div className="sidebar-menu-content">
                     <ul className="nav nav-sidebar-menu sidebar-toggle-view">
-                        {menuData.length > 0 && menuData.map((item, index) => (
+                        {modifiedMenuData.length > 0 && modifiedMenuData.map((item, index) => (
                             <li className="nav-item sidebar-nav-item" key={item._id}>
                                 <a href={item.activity_group?.url} className={`nav-link ${index === activeItemIndex ? 'active' : ''}`} onClick={() => toggleSubMenu(index)}>
                                     <i className={`fa fa-${item.activity_group?.icon}`}></i><span>{item.activity_group?.name}</span>
@@ -160,7 +220,7 @@ function Sidebar({ isOpen, toggleSidebar }) {
                             </li>
                         ))}                
                         
-                        {superMenuData.length > 0 && superMenuData.map((item, index) => (
+                        {modifiedSuperMenuData.length > 0 && modifiedSuperMenuData.map((item, index) => (
                             <li className="nav-item sidebar-nav-item" key={item.activityGroup._id}>
                                 <a href="#" className={`nav-link ${index === activeItemIndex ? 'active' : ''}`} onClick={() => toggleSubMenu(index)}>
                                     <i className={`fa fa-${item.activityGroup.icon}`}></i><span>{item.activityGroup.name}</span>
