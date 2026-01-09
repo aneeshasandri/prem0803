@@ -15,7 +15,7 @@ on:
       target:
         description: 'Deployment target'
         required: true
-        default: 'sigmaai'
+        default: 'asccendbta'
         type: choice
         options:
           - all
