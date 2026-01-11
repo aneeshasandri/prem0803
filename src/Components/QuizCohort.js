@@ -20,6 +20,10 @@ function QuizCohort() {
   const [calendarSlots, setCalendarSlots] = useState([]);
   const organizationid = localStorage.getItem("organizationid");
   const authorid = localStorage.getItem("authorid");
+  const userRole = localStorage.getItem("roletype");
+
+  // Check if user has permission to manage cohorts
+  const canManageCohort = userRole === "organizationadmin" || userRole === "Teacher";
 
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
@@ -30,19 +34,22 @@ function QuizCohort() {
       fetchStudentsId(id);
       setSelectedStudents(id);
     } else {
-      fetchStudents();
+      if (canManageCohort) {
+        fetchStudents();
+      }
     }
   }, [location.search]);
 
   // Fetch quiz calendar data (similar to course calendar)
   useEffect(() => {
+    if (!canManageCohort) return;
+
     get("quizcalendar")
       .then((response) => {
         console.log("Quiz Calendar Response:", response.response);
         let options = [];
-        const role = localStorage.getItem("roletype");
         
-        if (role === 'organizationadmin') {
+        if (userRole === 'organizationadmin') {
           options = response.response
             .filter(cal => {
               console.log("Calendar item:", cal);
@@ -65,7 +72,7 @@ function QuizCohort() {
                 calendarId: cal._id || cal.id
               };
             });
-        } else {
+        } else if (userRole === 'Teacher') {
           options = response.response
             .filter(cal => 
               cal.organization && 
@@ -94,9 +101,11 @@ function QuizCohort() {
       .catch((error) =>
         console.error("Error fetching quiz calendar:", error)
       );
-  }, []);
+  }, [canManageCohort]);
 
   const fetchStudents = async () => {
+    if (!canManageCohort) return;
+
     try {
       // Fetch all users
       const response = await get("users");
@@ -141,6 +150,8 @@ function QuizCohort() {
   
   // Handle quiz selection and fetch calendar slots
   const handleQuizSelect = (event) => {
+    if (!canManageCohort) return;
+    
     setSelectedQuiz(event);
     setSelectedCalendarSlot("");
     fetchCalendarSlots(event);
@@ -182,16 +193,21 @@ function QuizCohort() {
   const fetchQuizEnrollments = async () => {
     try {
       const response = await get("userquizenrollment");
-      const role = localStorage.getItem("roletype");
       
-      if (role === 'organizationadmin') {
+      if (userRole === 'organizationadmin') {
         setQuizEnrollments(response.response.filter(enroll => 
           enroll.organization && enroll.organization?.id === organizationid
         ));
-      } else {
+      } else if (userRole === 'Teacher') {
         setQuizEnrollments(response.response.filter(enroll =>
           enroll.organization && enroll.organization?.id === organizationid &&
           (enroll.updatedBy?.id === authorid || (!enroll.updatedBy && enroll.createdBy?.id === authorid))
+        ));
+      } else {
+        // For students, only show their own enrollments
+        setQuizEnrollments(response.response.filter(enroll =>
+          enroll.organization && enroll.organization?.id === organizationid &&
+          enroll.user?.id === authorid
         ));
       }
     } catch (error) {
@@ -201,6 +217,8 @@ function QuizCohort() {
 
   // Fetch calendar slots for the selected quiz (similar to time slots in course)
   const fetchCalendarSlots = async (quizSelected) => {
+    if (!canManageCohort) return;
+
     try {
       const response = await get("quizcalendar");
       
@@ -221,10 +239,16 @@ function QuizCohort() {
   };
 
   const handleCalendarSlotSelect = (selectedSlotValue) => {
+    if (!canManageCohort) return;
     setSelectedCalendarSlot(selectedSlotValue);
   };
 
   const handleDeleteStudent = async (enrollmentId) => {
+    if (!canManageCohort) {
+      toast.error("You don't have permission to perform this action");
+      return;
+    }
+
     try {
       const response = await del(`userquizenrollment/${enrollmentId}`);
       
@@ -245,10 +269,16 @@ function QuizCohort() {
   };
   
   const handleStudentSelect = (selectedOptions) => {
+    if (!canManageCohort) return;
     setSelectedStudents(selectedOptions.map(option => option.value));
   };
 
   const handleCohortSubmit = async () => {
+    if (!canManageCohort) {
+      toast.error("You don't have permission to perform this action");
+      return;
+    }
+
     try {
       if (!selectedQuiz) {
         toast.error("Please select a quiz");
@@ -291,6 +321,11 @@ function QuizCohort() {
     }
   };
   
+  // If user is a student, don't render anything
+  if (!canManageCohort) {
+    return null;
+  }
+
   return (
     <DashboardContent pageTitle="Quiz Cohort">
       <div className="card dashboard-card-ten mb-5">

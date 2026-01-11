@@ -79,7 +79,8 @@ function Sidebar({ isOpen, toggleSidebar }) {
             if (roletype !== 'Student') {
                 // For non-students (teachers, OA), filter out only student-specific menus
                 filteredMenuData = responseData.filter(item => 
-                    item.activityGroups?.id !== '6646060d11186b9c4822592d'
+                    // item.activityGroups?.id !== '6646060d11186b9c4822592d' &&
+                    item.activityGroups?.id !== '66f2976d48530cc83b4b35d4'
                 );
             } else {
                 // For students, show all allowed menus

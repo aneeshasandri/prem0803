@@ -4,7 +4,7 @@ import "bootstrap/dist/css/bootstrap.min.css";
 import { Button, Col, Form, Modal, Row, Table } from 'react-bootstrap';
 import { get, del, put } from './rest';
 import Select from 'react-select';
-import moment from 'moment';
+
 
 function DefaultCourse() {
   const [DefaultCourse, setDefaultCourse] = useState([]);
@@ -18,81 +18,35 @@ function DefaultCourse() {
   const [instructors, setInstructors] = useState([]);
   const [selectedInstructor, setSelectedInstructor] = useState(null);
   
-  const organizationid = localStorage.getItem("organizationid");
-  const authorid = localStorage.getItem("authorid");
-  const role = localStorage.getItem("roletype");
-
   useEffect(() => {
+
     fetchDefaultCourse();
   }, []);
 
-  // Utility function to filter active courses based on calendar dates
-  const filterActiveCourses = (courses, calendarData) => {
-    const today = moment().startOf('day');
-    
-    return courses.filter(course => {
-      // Find calendar entries for this course
-      const courseCalendars = calendarData.filter(cal => 
-        cal.course?.id === course.id || cal.course?._id === course.id
-      );
-      
-      // If no calendar entry exists, show the course
-      if (courseCalendars.length === 0) {
-        return true;
-      }
-      
-      // Check if any calendar entry is active
-      return courseCalendars.some(cal => {
-        const startDate = moment(cal.start_date).startOf('day');
-        const endDate = moment(cal.end_date).endOf('day');
-        return today.isSameOrAfter(startDate) && today.isSameOrBefore(endDate);
-      });
-    });
-  };
-
   const fetchDefaultCourse = async () => {
     try {
-      // Fetch courses
-      const coursesResponse = await get('courses');
-      
-      // Fetch calendar data to check active status
-      const calendarResponse = await get('coursecalendar');
-      
-      let coursedata = [];
-      
-      if (role === 'superadmin') {
-        // Superadmin sees all courses (excluding quizzes)
-        coursedata = coursesResponse.response.filter(course => 
-          course.type !== 'Quiz'
-        );
-      } else if (role === 'organizationadmin' || role === 'teacher') {  
-        // Filter by organization AND exclude quizzes
-        coursedata = coursesResponse.response.filter(course => 
-          course.organization && 
-          course.organization === organizationid &&
-          course.type !== 'Quiz'
-        );
-      } else {
-        // Filter by organization, creator AND exclude quizzes
-        coursedata = coursesResponse.response.filter(course => 
-          course.organization && 
-          course.organization === organizationid &&
-          (course.updatedBy?.id === authorid || (!course.updatedBy && course.createdBy?.id === authorid)) &&
-          course.type !== 'Quiz'
-        );
-      }
-      
-      // Filter to show only active courses based on calendar dates
-      const activeCourses = filterActiveCourses(coursedata, calendarResponse.response);
-      
-      // Sort by creation date
-      activeCourses.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      get('courses')
+          .then(response => {
+            
+            var role = localStorage.getItem("roletype");
+          var organizationid = localStorage.getItem("organizationid");
+          var authorid = localStorage.getItem("authorid");
+          var coursedata ='';
+          if (role === 'superadmin') {
+            coursedata = response.response.filter(admin => admin.role?.roletype !== "employee" && admin.role?.roletype !== "organizationadmin" );
+          } else if (role === 'organizationadmin') {
+            coursedata = response.response.filter(admin => admin.organization && admin.organization === organizationid);
+          } else {
+            coursedata = response.response.filter(admin => admin.organization && admin.organization === organizationid &&
+              (admin.updatedBy?.id === authorid || (!admin.updatedBy && admin.createdBy?.id === authorid)));
+          }
+          coursedata.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
-      setDefaultCourse(activeCourses);
-      setFilteredDefaultCourse(activeCourses);
-      
-      console.log("Total courses:", coursedata.length);
-      console.log("Active courses:", activeCourses.length);
+            setDefaultCourse(coursedata);
+            setFilteredDefaultCourse(coursedata);
+          })
+          .catch(error => console.error('Error fetching data:', error)); 
+     
     } catch (error) {
       console.error('Error fetching DefaultCourse:', error);
     }
@@ -102,10 +56,10 @@ function DefaultCourse() {
     setSearchQuery(e.target.value);
     filterDefaultCourse(e.target.value);
   };
-
   async function handleDelete(orgId) {
     try {
       await del(`courses/${orgId}`);
+      // Refresh organizations after deletion
       fetchDefaultCourse();
     } catch (error) {
       console.error('Error deleting organization:', error);
@@ -117,8 +71,8 @@ function DefaultCourse() {
   
     const filteredCourses = DefaultCourse.filter(course => {
       const instructorFullName = course.updatedBy ? 
-        `${course.updatedBy?.firstname || ''} ${course.updatedBy?.lastname || ''}`.trim().toLowerCase() :
-        `${course.createdBy?.firstname || ''} ${course.createdBy?.lastname || ''}`.trim().toLowerCase();
+      `${course.updatedBy?.firstname || ''} ${course.updatedBy?.lastname || ''}`.trim().toLowerCase() :
+      `${course.createdBy?.firstname || ''} ${course.createdBy?.lastname || ''}`.trim().toLowerCase();
 
       return (
         instructorFullName.includes(lowerCaseQuery) ||
@@ -130,7 +84,7 @@ function DefaultCourse() {
     });
   
     setFilteredDefaultCourse(filteredCourses);
-    setCurrentPage(1);
+    setCurrentPage(1); // Reset pagination to first page when filtering
   };
   
   const sortColumns = (key) => {
@@ -143,17 +97,21 @@ function DefaultCourse() {
     const sortedCourses = [...filteredDefaultCourse].sort((a, b) => {
       let aValue, bValue;
   
+      // Check which column is being sorted
       if (key === 'price' || key === 'discount') {
+        // Sort `price` and `discount` as numbers
         aValue = parseFloat(a[key]) || 0;
         bValue = parseFloat(b[key]) || 0;
-      } else if (key === 'createdBy?.firstname') {
+       } else if (key === 'createdBy?.firstname') {
+        // Sort by updatedBy if available, otherwise use createdBy
         aValue = a.updatedBy ? 
           `${a.updatedBy?.firstname || ''} ${a.updatedBy?.lastname || ''}`.trim().toLowerCase() :
           `${a.createdBy?.firstname || ''} ${a.createdBy?.lastname || ''}`.trim().toLowerCase();
         bValue = b.updatedBy ? 
           `${b.updatedBy?.firstname || ''} ${b.updatedBy?.lastname || ''}`.trim().toLowerCase() :
           `${b.createdBy?.firstname || ''} ${b.createdBy?.lastname || ''}`.trim().toLowerCase();
-      } else if (key === 'category') {
+      }
+       else if (key === 'category') {
         aValue = a.category?.industry?.toLowerCase() || '';
         bValue = b.category?.industry?.toLowerCase() || '';
       } else {
@@ -168,38 +126,41 @@ function DefaultCourse() {
   
     setFilteredDefaultCourse(sortedCourses);
   };
+  // Add this function to fetch instructors
+const fetchInstructors = async () => {
+  var organizationid = localStorage.getItem("organizationid");
 
-  const fetchInstructors = async () => {
-    try {
-      const response = await get('users');
-      const formattedInstructors = response.response
-        .filter(instructor => instructor?.role?.roletype !== 'Student' && instructor?.organization?.id === organizationid)
-        .map(instructor => ({
-          value: instructor.id,
-          label: `${instructor.firstname} ${instructor.lastname} (${instructor.email})`
-        }));
-      setInstructors(formattedInstructors);
-    } catch (error) {
-      console.error('Error fetching instructors:', error);
-    }
-  };
+  try {
+    const response = await get('users');
+    const formattedInstructors = response.response
+    .filter(instructor => instructor?.role?.roletype !== 'Student' && instructor?.organization?.id === organizationid)
+    .map(instructor => ({
+      value: instructor.id,
+      label: `${instructor.firstname} ${instructor.lastname} (${instructor.email})`
+    }));
+    setInstructors(formattedInstructors);
+  } catch (error) {
+    console.error('Error fetching instructors:', error);
+  }
+};
 
-  const handleInstructorChange = async () => {
-    try {
-      const formdata = { updatedBy: selectedInstructor };
-      const response = await put(`courses/${selectedCourse.id}`, formdata);
-      
-      if (response.statusCode === 200) {
-        console.log('Instructor changed successfully');
-      } else {
-        console.error('Failed to change instructor');
-      }
-      setShowInstructorModal(false);
-      fetchDefaultCourse();
-    } catch (error) {
-      console.error('Error changing instructor:', error);
+// Add this function to handle instructor change
+const handleInstructorChange = async () => {
+  try {
+    const formdata = { updatedBy: selectedInstructor};
+    const response = await put(`courses/${selectedCourse.id}`, formdata);
+    debugger
+    if (response.statusCode === 200) {
+      console.log('Instructor changed successfully');
+    } else {
+      console.error('Failed to change instructor');
     }
-  };
+    setShowInstructorModal(false);
+    fetchDefaultCourse(); // Refresh the course list
+  } catch (error) {
+    console.error('Error changing instructor:', error);
+  }
+};
 
   const indexOfLastcourse = currentPage * DefaultCoursePerPage;
   const indexOfFirstcourse = indexOfLastcourse - DefaultCoursePerPage;
@@ -238,39 +199,25 @@ function DefaultCourse() {
       setCurrentPage(currentPage + 1);
     }
   };
-
   const handleRowsPerPageChange = (e) => {
     setDefaultCoursePerPage(Number(e.target.value));
     setCurrentPage(1);
   };
-
   return (
     <DashboardContent pageTitle="Courses">
       <div>
         <Row className='text-right my-5 d-flex align-items-center'>
-          <Col md={4} className="form-group">
-            <Form.Control 
-              type="text" 
-              name="name" 
-              value={searchQuery} 
-              placeholder="Search ..." 
-              className="form-control" 
-              onChange={handleChange} 
-            />
+        <Col md={4} className="form-group">
+            <Form.Control type="text" name="name" value={searchQuery} placeholder="Search ..." className="form-control" onChange={handleChange} />
           </Col>
-          <Col md={{span: 3, offset: 5}}>
-            <Button 
-              type="button" 
-              onClick={() => window.location = '/createcourse'} 
-              className="fw-btn-fill btn-gradient-yellow"
-            >
-              Create Course
-            </Button>
+          <Col md={{span:3, offset:5}}>
+          <Button type="button" onClick={()=>window.location='/createcourse'} className="fw-btn-fill btn-gradient-yellow">Create Course</Button>
           </Col>
         </Row>
 
-        <Row>
-          <Col md={{span: 1, offset: 11}} className="form-group mb-4">
+      {/* </Form> */}
+      <Row>
+        <Col md={{span:1, offset:11}} className="form-group mb-4">
             <Form.Label>Rows</Form.Label>
             <Form.Control as="select" value={DefaultCoursePerPage} onChange={handleRowsPerPageChange}>
               <option value={5}>5</option>
@@ -281,7 +228,6 @@ function DefaultCourse() {
             </Form.Control>
           </Col>
         </Row>
-
         <div className="table-responsive" style={{ maxWidth: '100%', overflowX: 'auto' }}>
           <Table className="table display data-table" striped hover responsive>
             <thead>
@@ -307,56 +253,39 @@ function DefaultCourse() {
             </thead>
 
             <tbody id="requestedDefaultCourse">
-              {currentcourses.length === 0 ? (
-                <tr>
-                  <td colSpan="7" className="text-center">No active courses found</td>
+          
+              {/* Render Default Course */}
+              {currentcourses.map((course, index) => (
+                <tr key={index}>
+                  <td><img src={course.thumbnail} alt='courseimage' width={100}></img></td>
+                  <td>{course.course_title}</td>
+                  <td>{course?.category?.industry}</td>
+                  <td>{course.price}</td>
+                  <td>{course.discount || "-"}</td>
+                  <td>
+  {course.updatedBy ? 
+    `${course.updatedBy?.firstname || ''} ${course.updatedBy?.lastname || ''}` : 
+    `${course.createdBy?.firstname || ''} ${course.createdBy?.lastname || ''}`
+  }
+  <p onClick={() => {
+    setSelectedCourse(course);
+    setShowInstructorModal(true);
+    fetchInstructors();
+  }} style={{ cursor: 'pointer', color: 'blue', textDecoration: 'underline' }}>
+    Change Instructor
+  </p>
+</td>
+
+                  {/* <td>{course.year}</td> */}
+                  <td><i onClick={()=>window.location='/editcourse?id='+ course.id} className='fa fa-edit' style={{ paddingRight: '10px' }}></i><i onClick={()=>handleDelete(course.id)} className="fa-regular fa-trash-can"></i></td>
                 </tr>
-              ) : (
-                currentcourses.map((course, index) => (
-                  <tr key={index}>
-                    <td><img src={course.thumbnail} alt='courseimage' width={100} /></td>
-                    <td>{course.course_title}</td>
-                    <td>{course?.category?.industry}</td>
-                    <td>{course.price}</td>
-                    <td>{course.discount || "-"}</td>
-                    <td>
-                      {course.updatedBy ? 
-                        `${course.updatedBy?.firstname || ''} ${course.updatedBy?.lastname || ''}` : 
-                        `${course.createdBy?.firstname || ''} ${course.createdBy?.lastname || ''}`
-                      }
-                      <p 
-                        onClick={() => {
-                          setSelectedCourse(course);
-                          setShowInstructorModal(true);
-                          fetchInstructors();
-                        }} 
-                        style={{ cursor: 'pointer', color: 'blue', textDecoration: 'underline', marginTop: '5px' }}
-                      >
-                        Change Instructor
-                      </p>
-                    </td>
-                    <td>
-                      <i 
-                        onClick={() => window.location = '/editcourse?id=' + course.id} 
-                        className='fa fa-edit' 
-                        style={{ paddingRight: '10px', cursor: 'pointer' }}
-                      />
-                      <i 
-                        onClick={() => handleDelete(course.id)} 
-                        className="fa-regular fa-trash-can" 
-                        style={{ cursor: 'pointer' }}
-                      />
-                    </td>
-                  </tr>
-                ))
-              )}
+              ))}
             </tbody>
           </Table>
         </div>
-
         {/* Pagination */}
         <nav className='d-flex justify-content-end my-5 align-items-center'>
-          <Button
+        <Button
             className={`btn plain-btn ${currentPage === 1 ? 'disabled' : ''}`}
             onClick={handlePrevious}
             disabled={currentPage === 1}
@@ -372,9 +301,7 @@ function DefaultCourse() {
                 {pageNumber === '...' ? (
                   <span className="page-link">...</span>
                 ) : (
-                  <button onClick={() => setCurrentPage(pageNumber)} className="page-link">
-                    {pageNumber}
-                  </button>
+                  <button onClick={() => setCurrentPage(pageNumber)} className="page-link">{pageNumber}</button>
                 )}
               </li>
             ))}
@@ -387,34 +314,30 @@ function DefaultCourse() {
             Next
           </Button>
         </nav>
-
-        {/* Instructor Change Modal */}
+        {/* // Add this Modal component just before the closing DashboardContent tag */}
         <Modal show={showInstructorModal} onHide={() => setShowInstructorModal(false)}>
           <Modal.Header closeButton>
             <Modal.Title>Change Instructor</Modal.Title>
           </Modal.Header>
           <Modal.Body className='form-group'>
-            <Select
-              options={instructors}
-              onChange={(selected) => setSelectedInstructor(selected?.value)}
-              placeholder="Select Instructor"
-              className="basic-single"
-              classNamePrefix="select"
-              isClearable
-              isSearchable
-              value={instructors.find(option => option.value === selectedInstructor)}
-              menuPortalTarget={document.body}
-              styles={{
-                menuPortal: base => ({ ...base, zIndex: 9999 })
-              }}
-            />
+          <Select
+           options={instructors}
+            onChange={(selected) => setSelectedInstructor(selected?.value)}
+            placeholder="Select Instructor"
+            className="basic-single"
+            classNamePrefix="select"
+            isClearable
+            isSearchable
+            value={instructors.find(option => option.value === selectedInstructor)}
+            menuPortalTarget={document.body}
+            styles={{
+              menuPortal: base => ({ ...base, zIndex: 9999 })
+            }}
+          />
+
           </Modal.Body>
           <Modal.Footer>
-            <Button 
-              variant="primary" 
-              onClick={handleInstructorChange} 
-              className="fw-btn-fill btn-gradient-yellow"
-            >
+            <Button variant="primary" onClick={handleInstructorChange} className="fw-btn-fill btn-gradient-yellow">
               Save Changes
             </Button>
           </Modal.Footer>

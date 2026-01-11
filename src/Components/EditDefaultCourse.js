@@ -139,7 +139,7 @@ function EditDefaultCourse() {
   
     try {
         
-        const response = await fetch('http://sigmaai.campusplus360.in/api/upload', {
+        const response = await fetch('https://api.campusplus360.in/upload', {
             method: 'POST',
             body: formData,
         }); 
@@ -174,7 +174,7 @@ const handleDocChange = async (event) => {
   formData.append('path', 'prod/default/course/Documents');
 
   try {
-    const response = await fetch('http://sigmaai.campusplus360.in/api/upload', {
+    const response = await fetch('https://api.campusplus360.in/upload', {
       method: 'POST',
       body: formData,
     });

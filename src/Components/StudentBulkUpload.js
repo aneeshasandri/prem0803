@@ -26,7 +26,7 @@ function StudentBulkUpload() {
 
     try {
       const response = await fetch(
-        "http://sigmaai.campusplus360.in/api/users/bulk-upload",
+        "https://api.campusplus360.in/users/bulk-upload",
         {
           method: "POST",
           body: formData,

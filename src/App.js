@@ -7,8 +7,6 @@ import ChangePassword from "./Components/ChangePassword";
 import Dashboard from "./Components/Dashboard";
 import "bootstrap/dist/css/bootstrap.min.css";
 import Enquiries from "./Components/Enquiries";
-// import ListofOrganizations from "./Components/ListofOrganizations";
-// import EditOrganization from "./Components/EditOrganization";
 import Profile from "./Components/Profile";
 import UpdateProfile from "./Components/UpdateProfile";
 import DefaultCourse from "./Components/DefaultCourse";
@@ -17,8 +15,6 @@ import EditDefaultCourse from "./Components/EditDefaultCourse";
 import Industries from "./Components/Industries";
 import CreateIndustry from "./Components/CreateIndustry";
 import EditIndustry from "./Components/EditIndustry";
-// import ChaptersList from "./Components/ChaptersList";
-// import CreateChapter from "./Components/CreateChapter";
 import AssignRoles from "./Components/AssignRoles";
 import CreateRoles from "./Components/CreateRoles";
 import ListofRoles from "./Components/ListofRoles";
@@ -27,10 +23,6 @@ import Subscriptions from "./Components/SubscriptionTypes";
 import CreateSubscriptionType from "./Components/CreateSubscriptionType";
 import EditSubscriptionType from "./Components/EditSubscriptionType";
 import SubscriptionPayment from "./Components/SubscriptionPayment";
-// import Employees from "./Components/Employees";
-// import CreateEmployee from "./Components/CreateEmployee";
-// import EditEmployee from "./Components/EditEmployee";
-// import CreateOrganization from "./Components/CreateOrganization";
 import RolesAssigned from "./Components/RolesAssigned";
 import Assessments from "./Components/Assessments";
 import CreateAssessment from "./Components/CreateAssessment";
@@ -71,10 +63,11 @@ import CourseCohort from "./Components/CourseCohort";
 import EditCourseCalendar from "./Components/EditCourseCalendar";
 import EditCourseCohort from "./Components/EditCourseCohort";
 import Home from "./Components/Home";
-
 import CourseDetail from "./Components/CourseDetail";
 import MyCourses from "./Components/MyCourses";
 import Quiz from "./Components/Quiz";
+import EditQuizCohort from "./Components/EditQuizCohort.js";
+import QuizCohort from "./Components/QuizCohort.js";
 import LMS from "./Components/LMS";
 import PasswordChange from "./Components/PasswordChange";
 import SignUp from "./Components/SignUp";
@@ -132,193 +125,208 @@ import Alumni from "./Components/Alumni";
 function App() {
   const [isOrganizationActive, setIsOrganizationActive] = useState(true);
   const [organizationName, setOrganizationName] = useState('');
-  const currentYear = new Date().getFullYear(); // Get current year
+  const [isLoading, setIsLoading] = useState(true);
+  const currentYear = new Date().getFullYear();
 
-  // UseEffect to load the year from localStorage or set the default to current year
+  // Set academic year
   useEffect(() => {
     const savedYear = localStorage.getItem("academicYear");
-    if (savedYear) {
-    } else {
+    if (!savedYear) {
       localStorage.setItem("academicYear", currentYear);
     }
   }, [currentYear]);
-  useEffect(() => {
-    // const organizationId = localStorage.getItem("organizationid");
 
-    // if (!organizationId) {
-    //   // If not, set the organization ID in localStorage
-    //   localStorage.setItem("organizationid", "6666934c93cc381129ed8d75");
-    // } 
+ // ✅ FIXED ORGANIZATION DETECTION IN APP.JS
 
-
-
-   // Function to set organizationId based on URL
-async function setOrganizationIdFromURL() {
-  const currentURL = window.location.href;
-    if(currentURL === "http://localhost:3000/" || currentURL === "http://localhost:3001/")
-  {
-    debugger
-              localStorage.setItem("organizationid", "6666934c93cc381129ed8d75"); //ascend
-  }
-   
-  try {
-
-    // Fetch the list of organizations from the backend
-    const response = await get("/organization"); 
-    const organizations = response.response; // Adjust if using a different structure
-    debugger;
-    
-    // Find the organization with a matching URL
-    const matchingOrganization = organizations
-    .find(org => currentURL.includes(org.domainurl));
-   
-    
-    
-console.log("Matching Organization:", matchingOrganization);
-    // If a matching organization is found, set the organizationId in localStorage
-    if (matchingOrganization) {
-      localStorage.setItem("organizationid", matchingOrganization._id);
-    } else {
-      console.error("No organization found with a matching URL.");
-    }
-  } catch (error) {
-    console.error("Error fetching organizations:", error);
-  }
-}
-
-// Check if organizationId is already set
-const organizationId = localStorage.getItem("organizationid");
-if (!organizationId || organizationId === "undefined" || organizationId === null) {
-  setOrganizationIdFromURL();
-}
-
-    // const organizationId = localStorage.getItem("organizationid");
-    // if (!organizationId || organizationId === "undefined" || organizationId === null) {
-    //   // If not, set the organization ID in localStorage
-    //   localStorage.setItem("organizationid", "6666934c93cc381129ed8d75"); //ascend
-    //   // localStorage.setItem("organizationid", "670796bc35ff7dc75879451e"); //zaprald
-    //   // localStorage.setItem("organizationid", "66794c0593cc381129edfb13"); //Greenbug demo
-    //   // localStorage.setItem("organizationid", "666566be93cc381129ed88ac"); //Dhanayantra
-    // } 
-  
-    const fetchOrganizationOptions = async () => {
-      try {
-        const organizationId = localStorage.getItem("organizationid");
-        const response = await get('organization');
-    
-        // Filter to get the specific organization
-        const data = response.response.filter(org => org.id === organizationId);
-    
-        // Assuming data is an array and we take the first item for processing
-        if (data.length > 0) {
-          const organization = data[0];
-    
-          // Check if the organization is active
-          const isActive = organization.isActive;
-    
-          // Calculate start and end dates for current subscription
-          const startDate = organization.subscription ? new Date(organization.subscription.start_date) : null;
-          let endDate = organization.subscription?.end_date ? new Date(organization.subscription.end_date) : new Date(startDate);
-    
-          // If no end_date exists, add 1 year to the start_date
-          if (!organization.subscription?.end_date && startDate) {
-            endDate.setFullYear(endDate.getFullYear() + 1); // Add 1 year (365 days)
-          }
-    
-          // Get previous subscription dates, but only use them if there's no current end_date
-          const previousStartDate = organization.subscription?.previous_start_date ? new Date(organization.subscription?.previous_start_date) : null;
-          const previousEndDate = organization.subscription?.previous_end_date ? new Date(organization.subscription?.previous_end_date) : null;
-    
-          // Get the current date
-          const currentDate = new Date();
-    
-          // Check if the current date is within the current subscription period (only check end_date if present)
-          const isSubscriptionValid = startDate && currentDate >= startDate && currentDate <= endDate;
-    
-          // If there is no end_date, check the previous subscription period
-          const isPreviousSubscriptionValid = !organization.subscription?.end_date && previousStartDate && previousEndDate && currentDate >= previousStartDate && currentDate <= previousEndDate;
-    
-          // Determine if the organization is active based on the current subscription validity
-          if (isSubscriptionValid || isPreviousSubscriptionValid) {
-            console.log("The subscription is valid");
-          } else {
-            console.log("The subscription is not valid");
-          }
-    
-          // Set the organization active status based only on the current subscription or previous subscription if no end_date exists
-          setIsOrganizationActive(isActive && isSubscriptionValid);
-          setOrganizationName(organization.adminOrganization);
-        }
-      } catch (error) {
-        console.error('Error fetching organization options:', error);
+useEffect(() => {
+  const initializeOrganization = async () => {
+    try {
+      setIsLoading(true);
+      const currentURL = window.location.href;
+      const currentHostname = window.location.hostname; // e.g., "sigmaai.campusplus360.in"
+      
+      // Handle localhost - default to Ascend
+      if (currentHostname.includes("localhost")) {
+        localStorage.setItem("organizationid", "6666934c93cc381129ed8d75"); // Ascend
+        await fetchOrganizationDetails();
+        setIsLoading(false);
+        return;
       }
-    };
-    fetchOrganizationOptions();
-  }, []);
-  // Update the document title
+
+      // Fetch all organizations
+      const response = await get("/organization");
+      const organizations = response.response;
+
+      console.log("🔍 Current hostname:", currentHostname);
+      console.log("📋 Available organizations:", organizations.map(o => ({
+        name: o.adminOrganization,
+        domain: o.domainurl,
+        id: o._id
+      })));
+
+      // ✅ STRICT MATCHING: Must match EXACT hostname
+      const matchingOrganization = organizations.find(org => {
+        if (!org.domainurl) return false;
+        
+        // Clean domain for comparison (remove http://, https://, trailing slash)
+        const cleanDomain = org.domainurl
+          .replace(/^https?:\/\//, '')  // Remove protocol
+          .replace(/\/$/, '')            // Remove trailing slash
+          .toLowerCase();
+        
+        const cleanHostname = currentHostname.toLowerCase();
+        
+        // EXACT match required
+        const isExactMatch = cleanDomain === cleanHostname;
+        
+        console.log(`🔎 Checking ${org.adminOrganization}:`, {
+          storedDomain: cleanDomain,
+          currentHostname: cleanHostname,
+          matches: isExactMatch
+        });
+        
+        return isExactMatch;
+      });
+
+      if (matchingOrganization) {
+        const currentOrgId = localStorage.getItem("organizationid");
+        
+        console.log("✅ Organization matched:", matchingOrganization.adminOrganization);
+        
+        // ✅ CRITICAL: Always set correct organization based on domain
+        if (currentOrgId !== matchingOrganization._id) {
+          console.log(`🔄 Switching organization from ${currentOrgId} to ${matchingOrganization._id}`);
+          localStorage.setItem("organizationid", matchingOrganization._id);
+          
+          // If user is logged in but wrong organization, logout immediately
+          const loggedInUserId = localStorage.getItem("authorid");
+          if (loggedInUserId) {
+            console.warn("⚠️ Organization mismatch detected. Forcing logout...");
+            
+            // Clear ALL user data
+            localStorage.removeItem("authorid");
+            localStorage.removeItem("authorname");
+            localStorage.removeItem("authoremail");
+            localStorage.removeItem("roleid");
+            localStorage.removeItem("roletype");
+            localStorage.removeItem("rolename");
+            localStorage.removeItem("logo");
+            localStorage.removeItem("organizationname");
+            localStorage.removeItem("websiteUrl");
+            
+            // Redirect to login
+            window.location.href = "/login";
+            return;
+          }
+        }
+        
+        await fetchOrganizationDetails();
+      } else {
+        console.error("❌ No organization found for hostname:", currentHostname);
+        console.error("Available domains:", organizations.map(o => o.domainurl));
+        
+        // Show error to user
+        alert(`No organization configured for domain: ${currentHostname}\n\nPlease contact support.`);
+        
+        setIsOrganizationActive(false);
+      }
+      
+      setIsLoading(false);
+    } catch (error) {
+      console.error("💥 Error initializing organization:", error);
+      setIsLoading(false);
+    }
+  };
+
+  initializeOrganization();
+}, []); 
+  const fetchOrganizationDetails = async () => {
+    try {
+      const organizationId = localStorage.getItem("organizationid");
+      if (!organizationId) return;
+
+      const response = await get('organization');
+      const data = response.response.filter(org => org.id === organizationId);
+
+      if (data.length > 0) {
+        const organization = data[0];
+        const isActive = organization.isActive;
+
+        // Subscription validation
+        const startDate = organization.subscription ? new Date(organization.subscription.start_date) : null;
+        let endDate = organization.subscription?.end_date ? new Date(organization.subscription.end_date) : null;
+
+        if (!endDate && startDate) {
+          endDate = new Date(startDate);
+          endDate.setFullYear(endDate.getFullYear() + 1);
+        }
+
+        const previousStartDate = organization.subscription?.previous_start_date ? new Date(organization.subscription?.previous_start_date) : null;
+        const previousEndDate = organization.subscription?.previous_end_date ? new Date(organization.subscription?.previous_end_date) : null;
+
+        const currentDate = new Date();
+        const isSubscriptionValid = startDate && currentDate >= startDate && currentDate <= endDate;
+        const isPreviousSubscriptionValid = !organization.subscription?.end_date && previousStartDate && previousEndDate && currentDate >= previousStartDate && currentDate <= previousEndDate;
+
+        setIsOrganizationActive(isActive && (isSubscriptionValid || isPreviousSubscriptionValid));
+        setOrganizationName(organization.adminOrganization);
+      }
+    } catch (error) {
+      console.error('Error fetching organization details:', error);
+    }
+  };
+
+  // Update document title
   useEffect(() => {
     document.title = organizationName ? `${organizationName}` : 'CampusPlus 360';
   }, [organizationName]);
-  // Get the current page URL
-  var currentPage = window.location.pathname;
-  if (!localStorage.getItem("authorid")) {
-    var exceptions = ["/forgotpassword", "/otp", "/setpassword", "/", "/home", "/signup", "/login", "/upgrade"];
 
-    if (!exceptions.includes(currentPage)) {
-      window.location.href = "/";
-    }
-  } else {
-    var dashboardExceptions = ["/forgotpassword", "/otp", "/setpassword", "/", "/signup", "/login", "/upgrade"];
-    if (dashboardExceptions.includes(currentPage) && currentPage !== "/upgrade") {
-      window.location.href = "/home";
-      // window.location.href = "/dashboard";
-    }
-  }
-  // Function to add asterisks to required fields
-  const addAsterisksToRequiredLabels = () => {
-    const requiredFields = document.querySelectorAll('.form-control[required]');
-    requiredFields.forEach(field => {
-      // Find the label associated with the current field
-      const label = findLabelForField(field);
-      if (label && !label.innerHTML.includes('*')) {
-        label.innerHTML += '<span class="text-danger"> *</span>';
-      }
-    });
-  };
-
-  // Function to find the label associated with a form field
-  const findLabelForField = (field) => {
-    // Check if the field itself is labeled
-    let label = field.closest('label');
-    if (!label) {
-      // If not, find the nearest label in the ancestor tree
-      label = field.closest('div').querySelector('label');
-    }
-    return label;
-  };
-
+  // Route protection logic
   useEffect(() => {
-    // Initial run to add asterisks
+    if (isLoading) return; // Wait until organization is set
+
+    const currentPage = window.location.pathname;
+    const isLoggedIn = localStorage.getItem("authorid");
+    const publicRoutes = ["/forgotpassword", "/otp", "/setpassword", "/", "/home", "/signup", "/login", "/upgrade"];
+
+    if (!isLoggedIn && !publicRoutes.includes(currentPage)) {
+      window.location.href = "/login";
+    } else if (isLoggedIn && publicRoutes.includes(currentPage) && currentPage !== "/upgrade" && currentPage !== "/home") {
+      window.location.href = "/home";
+    }
+  }, [isLoading]);
+
+  // Add asterisks to required fields
+  useEffect(() => {
+    const addAsterisksToRequiredLabels = () => {
+      const requiredFields = document.querySelectorAll('.form-control[required]');
+      requiredFields.forEach(field => {
+        const label = field.closest('label') || field.closest('div')?.querySelector('label');
+        if (label && !label.innerHTML.includes('*')) {
+          label.innerHTML += '<span class="text-danger"> *</span>';
+        }
+      });
+    };
+
     addAsterisksToRequiredLabels();
 
-    // Create a MutationObserver to watch for changes in the DOM
-    const observer = new MutationObserver(() => {
-      addAsterisksToRequiredLabels();
-    });
-
-    // Observe changes in the entire body
+    const observer = new MutationObserver(addAsterisksToRequiredLabels);
     observer.observe(document.body, { childList: true, subtree: true });
 
-    // Cleanup observer on unmount
-    return () => {
-      observer.disconnect();
-    };
+    return () => observer.disconnect();
   }, []);
+
+  if (isLoading) {
+    return (
+      <div className="App" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+        <h3>Loading...</h3>
+      </div>
+    );
+  }
 
   return (
     <div className="App">
       <BrowserRouter>
-        {/* This routes for non sidebar pages */}
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<LoginSuperAdmin />} />
@@ -328,14 +336,9 @@ if (!organizationId || organizationId === "undefined" || organizationId === null
           <Route path="/otp" element={<OTP />} />
           <Route path="/home" element={<Home />} />
 
-          {/* <Route path="/createorganization" element={<CreateOrganization />} />
-          <Route path="/listoforganization" element={<ListofOrganizations />} />
-          <Route path="/editorganization" element={<EditOrganization />} /> */}
-          {/* <Route path="/roleassign" element={<EditOrganization />} /> */}
           <Route element={<ProtectedRoute isOrganizationActive={isOrganizationActive} />}>
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/leads" element={<Enquiries />} />
-
             <Route path="/profile" element={<Profile />} />
             <Route path="/updateprofile" element={<UpdateProfile />} />
             <Route path="/course" element={<DefaultCourse />} />
@@ -344,8 +347,6 @@ if (!organizationId || organizationId === "undefined" || organizationId === null
             <Route path="/categories" element={<Industries />} />
             <Route path="/createindustry" element={<CreateIndustry />} />
             <Route path="/editindustry" element={<EditIndustry />} />
-            {/* <Route path="/chapters" element={<ChaptersList />} /> */}
-            {/* <Route path="/createchapter" element={<CreateChapter />} /> */}
             <Route path="/roles" element={<ListofRoles />} />
             <Route path="/assignroles" element={<AssignRoles />} />
             <Route path="/createroles" element={<CreateRoles />} />
@@ -354,104 +355,99 @@ if (!organizationId || organizationId === "undefined" || organizationId === null
             <Route path="/createsubscriptiontype" element={<CreateSubscriptionType />} />
             <Route path="/editsubscriptiontype" element={<EditSubscriptionType />} />
             <Route path="/subscriptionpayment" element={<SubscriptionPayment />} />
-            {/* <Route path="/employees" element={<Employees />} />
-          // <Route path="/createemployee" element={<CreateEmployee />} />
-          <Route path="/editemployee" element={<EditEmployee />} /> */}
-          <Route path="/rolesassigned" element={<RolesAssigned />} />
-          <Route path="/editrolesassigned" element={<EditRoleAssigned />} />
-          <Route path="/questionbank" element={<Questions />} />
-          <Route path="/assessments" element={<Assessments />} />
-          <Route path="/editassessments" element={<EditAssessmentQuiz />} />
-          <Route path="/createquestion" element={<CreateQuestion />} />
-          <Route path="/createquiz" element={<CreateQuestion />} />
-          <Route path="/create-assessment" element={<CreateAssessment />} />
-          <Route path="/fill-in-the-blanks" element={<FillInTheBlanks />} />
-          <Route path="/editfillintheblank" element={<EditFillintheBlank />} />
-          <Route path="/short-answer" element={<ShortAnswer />} />
-          <Route path="/editshortanswer" element={<EditShortAnswer />} />
-          <Route path="/essay-answer" element={<EssayAnswer />} />
-          <Route path="/editessay" element={<EditEssayAnswer />} />
-          <Route path="/editquestion" element={<EditAssessment />} />
-          <Route path="/createlesson" element={<CreateLMS />} />
-          <Route path="/employees" element={<OrganizationAdmins />} />
-          <Route path="/createemployee" element={<CreateOrganizationAdmin />} />
-          <Route path="/editemployee" element={<EditOrganizationAdmin />} />
-          <Route path="/listoflessons" element={<ListOfLMS />} />
-          <Route path="/editlesson" element={<EditLMS />} />
-          <Route path="/websitesetup" element={<WebsiteSetUp />} />
-          <Route path="/updateorganization" element={<UpdateOrganization />} />
-          <Route path="/results" element={<Results />} />
-          <Route path="/coursestudents" element={<Students />} />
-          <Route path="/allstudents" element={<StudentsGeneric />} />
-          <Route path="/quizstudents" element={<StudentsQuiz />} />
-          <Route path="/createstudent" element={<CreateStudent />} />
-          <Route path="/editstudent" element={<EditStudent />} />
-          <Route path="/modules" element={<Modules />} />
-          <Route path="/createmodule" element={<CreateModule />} />
-          <Route path="/editmodule" element={<EditModule />} />
-          <Route path="/units" element={<Chapters />} />
-          <Route path="/createunit" element={<CreateUnit />} />
-          <Route path="/editunit" element={<EditChapter />} />
-          <Route path="/coursecalendar" element={<CourseCalendar />} />
-          <Route path="/editcoursecalendar" element={<EditCourseCalendar />} />
-          <Route path="/courseform" element={<CourseForm />} />
-          <Route path="/calendar" element={<Calendar />} />
-          <Route path="/createchooseTheCorrectAnswer" element={<CreateChooseCorrect />} />
-          <Route path="/editchooseTheCorrectAnswer" element={<EditChooseCorrect />} />
-          <Route path="/coursecohort" element={<CourseCohort />} />
-          <Route path="/editcoursecohort" element={<EditCourseCohort />} />
-          <Route path="/home" element={<Home />} />
-          <Route path="/coursedetail" element={<CourseDetail />} />
-          <Route path="/purchasedcourses" element={<MyCourses />} />
-          <Route path="/assignedcourses" element={<AssignedCourses />} />
-          <Route path="/availablecourses" element={<AvailableCourses />} />
-          {/* <Route path="/assignedquiz" element={<EnrolledQuiz />} /> */}
-           <Route path="/purchasedquiz" element={<EnrolledQuiz />} />
-          <Route path="/assignedquiz" element={<AssignedQuiz />} />
-          <Route path="/availablequiz" element={<AvailableQuiz />} />
-          <Route path="/quiz" element={<AssessmentView />} />
-          <Route path="/lms" element={<LMS />} />
-          <Route path="/passwordchange" element={<PasswordChange />} />
-          <Route path="/signup" element={<SignUp />} />
-          <Route path="/EditResult" element={<EditResultModal />} />
-          <Route path="/quizcalendar" element={<QuizCalendar />} />
-          <Route path="/assessment" element={<TakeAssessment />} />
-          <Route path="/studentprogress" element={<StudentsProgress />} />
-          <Route path="/chats" element={<Messages />} />
-          <Route path="/createmessage" element={<CreateIssue />} />
-          <Route path="/viewchat" element={<ViewChat />} />
-          <Route path="/createrandomquiz" element={<RandomQuiz />} />
-          <Route path="/uploaddocuments" element={<UploadDocument />} />
-          <Route path="/documents" element={<ViewDocuments />} />
-          <Route path="/upgrade" element={<UpgradeSubscription />} />
-          <Route path="/quizview" element={<QuizView />} />
-          <Route path="/transactions" element={<TransactionsTable />} />
-          <Route path="/academicyear" element={<AcademicYear />} />
-          <Route path="/createpracticequestion" element={<SelectPracticeQuestion />} />
-          <Route path="/createpracticequestionmultiple" element={<CreatePracticeQuestion />} />
-          <Route path="/createpracticequestionchoose" element={<CreatePracticeChooseTheCorrect />} />
-          <Route path="/editpracticequestion" element={<EditPracticeQuestion />} />
-          <Route path="/editpracticechoosequestion" element={<EditPracticeChooseTheCorrect />} />
-          <Route path="/practicequiz" element={<PracticeQuiz />} />
-          <Route path="/editpracticeassessments" element={<EditPracticeQuiz />} />
-          <Route path="/createpracticequiz" element={<StudentPracticeQuiz />} />
-          <Route path="/subjects" element={<Subjects />} />
-          <Route path="/createsubject" element={<CreateSubject />} />
-          <Route path="/editsubject" element={<EditSubject />} />
-          <Route path="/topics" element={<Topics />} />
-          <Route path="/createtopic" element={<CreateTopic />} />
-          <Route path="/edittopic" element={<EditTopic />} />
-          <Route path="/subtopics" element={<SubTopics />} />
-          <Route path="/createsubtopic" element={<CreateSubTopic />} />
-          <Route path="/editsubtopic" element={<EditSubTopic />} />
-          <Route path="/upload" element={<StudentBulkUpload />} />
-          <Route path="/editquizresult" element={<EditPracticeQuzResults />} />
-          {/* <Route path="/bulkuploadquestions" element={<BulkUploadQuestion />} /> */}
-          <Route path="/bulkuploadquestions" element={<BulkUploadQuestion />} />
-          <Route path="/bulkupload" element={<BulkUpload />} />
-          <Route path="/alumni_profile" element={<Alumni />} />
+            <Route path="/rolesassigned" element={<RolesAssigned />} />
+            <Route path="/editrolesassigned" element={<EditRoleAssigned />} />
+            <Route path="/questionbank" element={<Questions />} />
+            <Route path="/assessments" element={<Assessments />} />
+            <Route path="/editassessments" element={<EditAssessmentQuiz />} />
+            <Route path="/createquestion" element={<CreateQuestion />} />
+            <Route path="/createquiz" element={<CreateQuestion />} />
+            <Route path="/create-assessment" element={<CreateAssessment />} />
+            <Route path="/fill-in-the-blanks" element={<FillInTheBlanks />} />
+            <Route path="/editfillintheblank" element={<EditFillintheBlank />} />
+            <Route path="/short-answer" element={<ShortAnswer />} />
+            <Route path="/editshortanswer" element={<EditShortAnswer />} />
+            <Route path="/essay-answer" element={<EssayAnswer />} />
+            <Route path="/editessay" element={<EditEssayAnswer />} />
+            <Route path="/editquestion" element={<EditAssessment />} />
+            <Route path="/createlesson" element={<CreateLMS />} />
+            <Route path="/employees" element={<OrganizationAdmins />} />
+            <Route path="/createemployee" element={<CreateOrganizationAdmin />} />
+            <Route path="/editemployee" element={<EditOrganizationAdmin />} />
+            <Route path="/listoflessons" element={<ListOfLMS />} />
+            <Route path="/editlesson" element={<EditLMS />} />
+            <Route path="/websitesetup" element={<WebsiteSetUp />} />
+            <Route path="/updateorganization" element={<UpdateOrganization />} />
+            <Route path="/results" element={<Results />} />
+            <Route path="/coursestudents" element={<Students />} />
+            <Route path="/allstudents" element={<StudentsGeneric />} />
+            <Route path="/quizstudents" element={<StudentsQuiz />} />
+            <Route path="/createstudent" element={<CreateStudent />} />
+            <Route path="/editstudent" element={<EditStudent />} />
+            <Route path="/modules" element={<Modules />} />
+            <Route path="/createmodule" element={<CreateModule />} />
+            <Route path="/editmodule" element={<EditModule />} />
+            <Route path="/units" element={<Chapters />} />
+            <Route path="/createunit" element={<CreateUnit />} />
+            <Route path="/editunit" element={<EditChapter />} />
+            <Route path="/coursecalendar" element={<CourseCalendar />} />
+            <Route path="/editcoursecalendar" element={<EditCourseCalendar />} />
+            <Route path="/courseform" element={<CourseForm />} />
+            <Route path="/calendar" element={<Calendar />} />
+            <Route path="/createchooseTheCorrectAnswer" element={<CreateChooseCorrect />} />
+            <Route path="/editchooseTheCorrectAnswer" element={<EditChooseCorrect />} />
+            <Route path="/coursecohort" element={<CourseCohort />} />
+            <Route path="/editcoursecohort" element={<EditCourseCohort />} />
+            <Route path="/coursedetail" element={<CourseDetail />} />
+            <Route path="/purchasedcourses" element={<MyCourses />} />
+            <Route path="/assignedcourses" element={<AssignedCourses />} />
+            <Route path="/availablecourses" element={<AvailableCourses />} />
+            <Route path="/purchasedquiz" element={<EnrolledQuiz />} />
+            <Route path="/assignedquiz" element={<AssignedQuiz />} />
+            <Route path="/availablequiz" element={<AvailableQuiz />} />
+            <Route path="/quiz" element={<AssessmentView />} />
+            <Route path="/lms" element={<LMS />} />
+            <Route path="/passwordchange" element={<PasswordChange />} />
+            <Route path="/signup" element={<SignUp />} />
+            <Route path="/EditResult" element={<EditResultModal />} />
+            <Route path="/quizcalendar" element={<QuizCalendar />} />
+            <Route path="/assessment" element={<TakeAssessment />} />
+            <Route path="/studentprogress" element={<StudentsProgress />} />
+            <Route path="/chats" element={<Messages />} />
+            <Route path="/createmessage" element={<CreateIssue />} />
+            <Route path="/viewchat" element={<ViewChat />} />
+            <Route path="/createrandomquiz" element={<RandomQuiz />} />
+            <Route path="/uploaddocuments" element={<UploadDocument />} />
+            <Route path="/documents" element={<ViewDocuments />} />
+            <Route path="/upgrade" element={<UpgradeSubscription />} />
+            <Route path="/quizview" element={<QuizView />} />
+            <Route path="/transactions" element={<TransactionsTable />} />
+            <Route path="/academicyear" element={<AcademicYear />} />
+            <Route path="/createpracticequestion" element={<SelectPracticeQuestion />} />
+            <Route path="/createpracticequestionmultiple" element={<CreatePracticeQuestion />} />
+            <Route path="/createpracticequestionchoose" element={<CreatePracticeChooseTheCorrect />} />
+            <Route path="/editpracticequestion" element={<EditPracticeQuestion />} />
+            <Route path="/editpracticechoosequestion" element={<EditPracticeChooseTheCorrect />} />
+            <Route path="/practicequiz" element={<PracticeQuiz />} />
+            <Route path="/editpracticeassessments" element={<EditPracticeQuiz />} />
+            <Route path="/createpracticequiz" element={<StudentPracticeQuiz />} />
+            <Route path="/subjects" element={<Subjects />} />
+            <Route path="/createsubject" element={<CreateSubject />} />
+            <Route path="/editsubject" element={<EditSubject />} />
+            <Route path="/topics" element={<Topics />} />
+            <Route path="/createtopic" element={<CreateTopic />} />
+            <Route path="/edittopic" element={<EditTopic />} />
+            <Route path="/subtopics" element={<SubTopics />} />
+            <Route path="/createsubtopic" element={<CreateSubTopic />} />
+            <Route path="/editsubtopic" element={<EditSubTopic />} />
+            <Route path="/upload" element={<StudentBulkUpload />} />
+            <Route path="/editquizresult" element={<EditPracticeQuzResults />} />
+            <Route path="/bulkuploadquestions" element={<BulkUploadQuestion />} />
+            <Route path="/bulkupload" element={<BulkUpload />} />
+            <Route path="/alumni_profile" element={<Alumni />} />
+            <Route path="/quizcohort" element={<QuizCohort />} />
+            <Route path="/editquizcohort" element={<EditQuizCohort />} /> 
           </Route>
-
         </Routes>
       </BrowserRouter>
     </div>
