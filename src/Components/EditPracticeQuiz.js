@@ -29,6 +29,7 @@ function EditPracticeQuiz() {
     const [selectedOptionTopic, setSelectedOptionTopic] = useState(null);
     const [optionsSubTopic, setOptionsSubTopic] = useState([]);
     const [selectedOptionSubTopic, setSelectedOptionSubTopic] = useState(null);
+    const [isLoadingData, setIsLoadingData] = useState(false);
     
     const authorid = localStorage.getItem("authorid");
     const [id, setId] = useState(null);
@@ -39,65 +40,144 @@ function EditPracticeQuiz() {
         const quizId = searchParams.get("id");
         setId(quizId);
         if (quizId) {
-            fetchCourseOptions();
-            fetchSubjects();
             fetchQuiz(quizId);
         }
     }, [location.search]);
 
+    // Auto-select course when options are loaded (only during data loading)
+    useEffect(() => {
+        console.log('Course useEffect triggered:', {
+            isLoadingData,
+            optionsLength: optionsCourses.length,
+            formDataCourse: formData.course,
+            selectedCourse: selectedOptionCourses
+        });
+        
+        if (isLoadingData && optionsCourses.length > 0 && formData.course && !selectedOptionCourses) {
+            // Find the matching option object from the options array
+            const matchingOption = optionsCourses.find(opt => opt.value === formData.course);
+            console.log('Matching course option:', matchingOption);
+            
+            if (matchingOption) {
+                console.log('Setting selected course ID:', matchingOption.value);
+                // Try setting just the ID first, if SelectField expects full object, we'll change it
+                setSelectedOptionCourses(formData.course);
+            } else {
+                console.log('No matching option found for course ID:', formData.course);
+            }
+        }
+    }, [optionsCourses, formData.course, selectedOptionCourses, isLoadingData]);
+
+    // Auto-select module when options are loaded (only during data loading)
+    useEffect(() => {
+        if (isLoadingData && optionsModuleCourse.length > 0 && formData.coursemodule && !selectedOptionModule) {
+            setSelectedOptionModule(formData.coursemodule);
+        }
+    }, [optionsModuleCourse, formData.coursemodule, selectedOptionModule, isLoadingData]);
+
+    // Auto-select unit when options are loaded (only during data loading)
+    useEffect(() => {
+        if (isLoadingData && optionsUnitModule.length > 0 && formData.coursechapter && !selectedOptionUnit) {
+            setSelectedOptionUnit(formData.coursechapter);
+        }
+    }, [optionsUnitModule, formData.coursechapter, selectedOptionUnit, isLoadingData]);
+
+    // Auto-select subject when options are loaded (only during data loading)
+    useEffect(() => {
+        if (isLoadingData && optionsSubject.length > 0 && formData.pq_subject && !selectedOptionSubject) {
+            setSelectedOptionSubject(formData.pq_subject);
+        }
+    }, [optionsSubject, formData.pq_subject, selectedOptionSubject, isLoadingData]);
+
+    // Auto-select topic when options are loaded (only during data loading)
+    useEffect(() => {
+        if (isLoadingData && optionsSubjectTopic.length > 0 && formData.pq_topic && !selectedOptionTopic) {
+            setSelectedOptionTopic(formData.pq_topic);
+        }
+    }, [optionsSubjectTopic, formData.pq_topic, selectedOptionTopic, isLoadingData]);
+
+    // Auto-select subtopic when options are loaded (only during data loading)
+    useEffect(() => {
+        if (isLoadingData && optionsSubTopic.length > 0 && formData.pq_subtopic && !selectedOptionSubTopic) {
+            setSelectedOptionSubTopic(formData.pq_subtopic);
+            // Data loading complete
+            setIsLoadingData(false);
+        }
+    }, [optionsSubTopic, formData.pq_subtopic, selectedOptionSubTopic, isLoadingData]);
+
     const fetchQuiz = async (quizId) => {
         try {
+            setIsLoadingData(true); // Start loading existing data
+            
             const response = await get(`assessmentquiz/${quizId}`);
             const quizData = response.response;
+            
+            console.log('Fetched Quiz Data:', quizData);
+            console.log('Quiz Course:', quizData.course);
+            console.log('Quiz Course Type:', typeof quizData.course);
+            console.log('Quiz Course ID:', quizData.course?.id || quizData.course);
             
             setFormData({
                 title: quizData.title || '',
                 questionscount: quizData.questionscount || '',
                 difficultyLevel: quizData.difficultyLevel || '',
-                course: quizData.course || null,
-                coursemodule: quizData.coursemodule || null,
-                coursechapter: quizData.coursechapter || null,
-                pq_subject: quizData.pq_subject || null,
-                pq_topic: quizData.pq_topic || null,
-                pq_subtopic: quizData.pq_subtopic || null
+                course: quizData.course?.id || quizData.course || null,
+                coursemodule: quizData.coursemodule?.id || quizData.coursemodule || null,
+                coursechapter: quizData.coursechapter?.id || quizData.coursechapter || null,
+                pq_subject: quizData.pq_subject?.id || quizData.pq_subject || null,
+                pq_topic: quizData.pq_topic?.id || quizData.pq_topic || null,
+                pq_subtopic: quizData.pq_subtopic?.id || quizData.pq_subtopic || null
             });
 
-            // Set course
-            if (quizData.course) {
-                setSelectedOptionCourses(quizData.course);
-                await fetchCourseModuleOption(quizData.course);
-            }
-
-            // Set module
-            if (quizData.coursemodule) {
-                setSelectedOptionModule(quizData.coursemodule);
-                await fetchCourseUnitOption(quizData.coursemodule);
-            }
-
-            // Set unit
-            if (quizData.coursechapter) {
-                setSelectedOptionUnit(quizData.coursechapter);
-            }
-
-            // Set subject
-            if (quizData.pq_subject) {
-                setSelectedOptionSubject(quizData.pq_subject);
-                await fetchSubjectTopicOption(quizData.pq_subject);
-            }
-
-            // Set topic
-            if (quizData.pq_topic) {
-                setSelectedOptionTopic(quizData.pq_topic);
-                await fetchSubTopicOption(quizData.pq_topic);
-            }
-
-            // Set subtopic
-            if (quizData.pq_subtopic) {
-                setSelectedOptionSubTopic(quizData.pq_subtopic);
-            }
+            // Load all required data in sequence
+            await loadQuizData(quizData);
 
         } catch (error) {
             console.error('Error fetching quiz:', error);
+            toast.error("Error loading quiz data");
+            setIsLoadingData(false);
+        }
+    };
+
+    const loadQuizData = async (quizData) => {
+        try {
+            // Load course options
+            await fetchCourseOptions();
+            
+            // Load module options if course exists
+            if (quizData.course) {
+                const courseId = quizData.course?.id || quizData.course;
+                console.log('Loading modules for course ID:', courseId);
+                await fetchCourseModuleOption(courseId);
+                
+                // Load unit options if module exists
+                if (quizData.coursemodule) {
+                    const moduleId = quizData.coursemodule?.id || quizData.coursemodule;
+                    console.log('Loading units for module ID:', moduleId);
+                    await fetchCourseUnitOption(moduleId);
+                }
+            }
+
+            // Load subject options
+            await fetchSubjects();
+            
+            // Load topic options if subject exists
+            if (quizData.pq_subject) {
+                const subjectId = quizData.pq_subject?.id || quizData.pq_subject;
+                console.log('Loading topics for subject ID:', subjectId);
+                await fetchSubjectTopicOption(subjectId);
+                
+                // Load subtopic options if topic exists
+                if (quizData.pq_topic) {
+                    const topicId = quizData.pq_topic?.id || quizData.pq_topic;
+                    console.log('Loading subtopics for topic ID:', topicId);
+                    await fetchSubTopicOption(topicId);
+                }
+            }
+
+        } catch (error) {
+            console.error('Error loading quiz data:', error);
+            toast.error("Error loading quiz data");
         }
     };
 
@@ -123,9 +203,12 @@ function EditPracticeQuiz() {
                 value: course.id,
                 label: course.course_title,
             }));
+            console.log('Course Options:', options);
             setOptionsCourse(options);
+            return options;
         } catch (error) {
             console.error("Error fetching Courses options:", error);
+            return [];
         }
     };
 
@@ -157,8 +240,10 @@ function EditPracticeQuiz() {
                 })
                 .filter(Boolean);
             setOptionsModuleCourse(options);
+            return options;
         } catch (error) {
             console.error("Error fetching Module options:", error);
+            return [];
         }
     };
 
@@ -188,8 +273,10 @@ function EditPracticeQuiz() {
                 })
                 .filter(Boolean);
             setOptionsUnitModule(options);
+            return options;
         } catch (error) {
             console.error("Error fetching Unit options:", error);
+            return [];
         }
     };
 
@@ -217,8 +304,10 @@ function EditPracticeQuiz() {
                 })
                 .filter(Boolean);
             setOptionsSubject(options);
+            return options;
         } catch (error) {
             console.error("Error fetching Subject options:", error);
+            return [];
         }
     };
 
@@ -252,8 +341,10 @@ function EditPracticeQuiz() {
                 })
                 .filter(Boolean);
             setOptionsSubjectTopic(options);
+            return options;
         } catch (error) {
             console.error("Error fetching Topic options:", error);
+            return [];
         }
     };
 
@@ -285,8 +376,10 @@ function EditPracticeQuiz() {
                 })
                 .filter(Boolean);
             setOptionsSubTopic(options);
+            return options;
         } catch (error) {
             console.error("Error fetching SubTopic options:", error);
+            return [];
         }
     };
 
@@ -663,7 +756,7 @@ function EditPracticeQuiz() {
                                         options={optionsCourses}
                                         placeholder="Select Course"
                                         onChange={handleChangeCourses}
-                                        value={selectedOptionCourses}
+                                        selected={selectedOptionCourses}
                                         required
                                     />
                                 </Col>
@@ -676,7 +769,7 @@ function EditPracticeQuiz() {
                                             placeholder="Select Module"
                                             onChange={handleChangeModule}
                                             isSearchable
-                                            selected={formData.coursemodule}
+                                            selected={selectedOptionModule}
                                             handleModuleSubmit={handleModuleSubmit}
                                         />
                                     </Col>
@@ -688,7 +781,7 @@ function EditPracticeQuiz() {
                                             placeholder="Select Unit"
                                             onChange={handleChangeUnit}
                                             isSearchable
-                                            selected={formData.coursechapter}
+                                            selected={selectedOptionUnit}
                                             handleUnitSubmit={handleUnitSubmit}
                                         />
                                     </Col>
@@ -699,7 +792,7 @@ function EditPracticeQuiz() {
                                         placeholder="Select Subject"
                                         onChange={handleChangeSubject}
                                         isSearchable
-                                        selected={formData.pq_subject}
+                                        selected={selectedOptionSubject}
                                         handleSubjectSubmit={handleSubjectSubmit}
                                     />
                                 </Col>
@@ -709,7 +802,7 @@ function EditPracticeQuiz() {
                                         placeholder="Select Topic"
                                         onChange={handleChangeTopic}
                                         isSearchable
-                                        selected={formData.pq_topic}
+                                        selected={selectedOptionTopic}
                                         handleTopicSubmit={handleTopicSubmit}
                                     />
                                 </Col>
@@ -719,7 +812,7 @@ function EditPracticeQuiz() {
                                         placeholder="Select Sub Topic"
                                         onChange={handleChangeSubTopic}
                                         isSearchable
-                                        selected={formData.pq_subtopic}
+                                        selected={selectedOptionSubTopic}
                                         handleSubTopicSubmit={handleSubTopicSubmit}
                                     />
                                 </Col>
