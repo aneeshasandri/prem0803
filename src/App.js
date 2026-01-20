@@ -143,11 +143,11 @@ useEffect(() => {
     try {
       setIsLoading(true);
       const currentURL = window.location.href;
-      const currentHostname = window.location.hostname; // e.g., "sigmaai.campusplus360.in"
+      const currentHostname = window.location.hostname; 
       
       // Handle localhost - default to Ascend
       if (currentHostname.includes("localhost")) {
-        localStorage.setItem("organizationid", "6666934c93cc381129ed8d75"); // Ascend
+        localStorage.setItem("organizationid", "6666934c93cc381129ed8d75"); 
         await fetchOrganizationDetails();
         setIsLoading(false);
         return;

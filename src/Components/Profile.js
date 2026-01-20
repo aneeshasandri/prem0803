@@ -63,6 +63,14 @@ function Profile() {
                         <Col md={4}><p>State:</p></Col>
                         <Col md={8}><p>{admin.state}</p></Col>
                     </Row>
+                    <Row>
+                        <Col md={4}><p>Registered Year:</p></Col>
+                        <Col md={8}><p>{admin.academicYear}</p></Col>
+                    </Row>
+                    <Row>
+                        <Col md={4}><p>Month:</p></Col>
+                        <Col md={8}><p>{admin.month}</p></Col>
+                    </Row>
                 </div>
             </div>
                 </Col>

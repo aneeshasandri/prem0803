@@ -87,7 +87,7 @@ function CourseDetailedView() {
         
                     if (enrolledCourse || course.price === '0') {
                         debugger
-                        if (totalMonthsDifference > 12) {
+                        if (totalMonthsDifference > 36) {
                             
                             setIsEnrolled(true);
                             toast.error("Course is inactive.");

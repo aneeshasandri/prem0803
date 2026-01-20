@@ -85,7 +85,7 @@ function AssessmentView() {
                 const totalMonthsDifference = yearDifference * 12 + monthDifference;
 
                 if (enrolledCourse || assessmentsData.course.price === '0') {
-                    if (totalMonthsDifference > 12) {
+                    if (totalMonthsDifference > 36) {
                         setIsStartButtonVisible(false); // Hide start button
                         toast.error("Course is inactive.");
                     } else if (assessmentsData.course?.isDraft === true) {
