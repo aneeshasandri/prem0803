@@ -358,7 +358,7 @@ function SignUp() {
                     <Form.Label>Pincode:</Form.Label>
                     <Form.Control type="text" id="pincode" name="pincode" className="form-control" onChange={handleChange} required />
                   </Col>
-                  {/*  <Col md={6} xl={6} lg={6} xs={12} className="form-group">
+                    <Col md={6} xl={6} lg={6} xs={12} className="form-group">
                                       
                                         <Form.Label>Month:</Form.Label>
                                         <SelectField 
@@ -378,7 +378,7 @@ function SignUp() {
                                           value={academicYear} 
                                           onChange={handleChangeAcademicYear}
                                         />
-                                      </Col> */}
+                                      </Col> 
                   <Button type="submit" className="mt-5 login-btn btn-fill-lg" disabled={emailExists}>Create Student</Button>
               <Form.Group className="form-group text-center mt-4">
                 <a onClick={handleLoginClick} className="forgot-btn ">

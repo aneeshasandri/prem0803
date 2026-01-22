@@ -19,7 +19,6 @@ function DefaultCourse() {
   const [selectedInstructor, setSelectedInstructor] = useState(null);
   
   useEffect(() => {
-
     fetchDefaultCourse();
   }, []);
 
@@ -37,8 +36,8 @@ function DefaultCourse() {
           } else if (role === 'organizationadmin') {
             coursedata = response.response.filter(admin => admin.organization && admin.organization === organizationid);
           } else {
-            coursedata = response.response.filter(admin => admin.organization && admin.organization === organizationid &&
-              (admin.updatedBy?.id === authorid || (!admin.updatedBy && admin.createdBy?.id === authorid)));
+            // For teachers/instructors - show all courses in their organization
+            coursedata = response.response.filter(admin => admin.organization && admin.organization === organizationid);
           }
           coursedata.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
@@ -56,6 +55,7 @@ function DefaultCourse() {
     setSearchQuery(e.target.value);
     filterDefaultCourse(e.target.value);
   };
+  
   async function handleDelete(orgId) {
     try {
       await del(`courses/${orgId}`);
@@ -126,41 +126,54 @@ function DefaultCourse() {
   
     setFilteredDefaultCourse(sortedCourses);
   };
+  
   // Add this function to fetch instructors
-const fetchInstructors = async () => {
-  var organizationid = localStorage.getItem("organizationid");
+  const fetchInstructors = async () => {
+    var organizationid = localStorage.getItem("organizationid");
 
-  try {
-    const response = await get('users');
-    const formattedInstructors = response.response
-    .filter(instructor => instructor?.role?.roletype !== 'Student' && instructor?.organization?.id === organizationid)
-    .map(instructor => ({
-      value: instructor.id,
-      label: `${instructor.firstname} ${instructor.lastname} (${instructor.email})`
-    }));
-    setInstructors(formattedInstructors);
-  } catch (error) {
-    console.error('Error fetching instructors:', error);
-  }
-};
-
-// Add this function to handle instructor change
-const handleInstructorChange = async () => {
-  try {
-    const formdata = { updatedBy: selectedInstructor};
-    const response = await put(`courses/${selectedCourse.id}`, formdata);
-    debugger
-    if (response.statusCode === 200) {
-      console.log('Instructor changed successfully');
-    } else {
-      console.error('Failed to change instructor');
+    try {
+      const response = await get('users');
+      const formattedInstructors = response.response
+      .filter(instructor => instructor?.role?.roletype !== 'Student' && instructor?.organization?.id === organizationid)
+      .map(instructor => ({
+        value: instructor.id,
+        label: `${instructor.firstname} ${instructor.lastname} (${instructor.email})`
+      }));
+      setInstructors(formattedInstructors);
+    } catch (error) {
+      console.error('Error fetching instructors:', error);
     }
-    setShowInstructorModal(false);
-    fetchDefaultCourse(); // Refresh the course list
-  } catch (error) {
-    console.error('Error changing instructor:', error);
-  }
-};
+  };
+
+  // Add this function to handle instructor change
+  const handleInstructorChange = async () => {
+    try {
+      const formdata = { updatedBy: selectedInstructor};
+      const response = await put(`courses/${selectedCourse.id}`, formdata);
+      if (response.statusCode === 200) {
+        console.log('Instructor changed successfully');
+      } else {
+        console.error('Failed to change instructor');
+      }
+      setShowInstructorModal(false);
+      fetchDefaultCourse(); // Refresh the course list
+    } catch (error) {
+      console.error('Error changing instructor:', error);
+    }
+  };
+
+  // Check if user can edit/delete courses
+  const canEditCourse = (course) => {
+    var role = localStorage.getItem("roletype");
+    var authorid = localStorage.getItem("authorid");
+    
+    if (role === 'superadmin' || role === 'organizationadmin') {
+      return true;
+    }
+    
+    // For teachers - only allow edit/delete if they created the course
+    return (course.updatedBy?.id === authorid || (!course.updatedBy && course.createdBy?.id === authorid));
+  };
 
   const indexOfLastcourse = currentPage * DefaultCoursePerPage;
   const indexOfFirstcourse = indexOfLastcourse - DefaultCoursePerPage;
@@ -199,25 +212,34 @@ const handleInstructorChange = async () => {
       setCurrentPage(currentPage + 1);
     }
   };
+  
   const handleRowsPerPageChange = (e) => {
     setDefaultCoursePerPage(Number(e.target.value));
     setCurrentPage(1);
   };
+
+  // Check if current user can create courses
+  const canCreateCourse = () => {
+    var role = localStorage.getItem("roletype");
+    return role === 'superadmin' || role === 'organizationadmin';
+  };
+
   return (
     <DashboardContent pageTitle="Courses">
       <div>
         <Row className='text-right my-5 d-flex align-items-center'>
-        <Col md={4} className="form-group">
+          <Col md={4} className="form-group">
             <Form.Control type="text" name="name" value={searchQuery} placeholder="Search ..." className="form-control" onChange={handleChange} />
           </Col>
-          <Col md={{span:3, offset:5}}>
-          <Button type="button" onClick={()=>window.location='/createcourse'} className="fw-btn-fill btn-gradient-yellow">Create Course</Button>
-          </Col>
+          {canCreateCourse() && (
+            <Col md={{span:3, offset:5}}>
+              <Button type="button" onClick={()=>window.location='/createcourse'} className="fw-btn-fill btn-gradient-yellow">Create Course</Button>
+            </Col>
+          )}
         </Row>
 
-      {/* </Form> */}
-      <Row>
-        <Col md={{span:1, offset:11}} className="form-group mb-4">
+        <Row>
+          <Col md={{span:1, offset:11}} className="form-group mb-4">
             <Form.Label>Rows</Form.Label>
             <Form.Control as="select" value={DefaultCoursePerPage} onChange={handleRowsPerPageChange}>
               <option value={5}>5</option>
@@ -228,6 +250,7 @@ const handleInstructorChange = async () => {
             </Form.Control>
           </Col>
         </Row>
+        
         <div className="table-responsive" style={{ maxWidth: '100%', overflowX: 'auto' }}>
           <Table className="table display data-table" striped hover responsive>
             <thead>
@@ -253,7 +276,6 @@ const handleInstructorChange = async () => {
             </thead>
 
             <tbody id="requestedDefaultCourse">
-          
               {/* Render Default Course */}
               {currentcourses.map((course, index) => (
                 <tr key={index}>
@@ -263,29 +285,39 @@ const handleInstructorChange = async () => {
                   <td>{course.price}</td>
                   <td>{course.discount || "-"}</td>
                   <td>
-  {course.updatedBy ? 
-    `${course.updatedBy?.firstname || ''} ${course.updatedBy?.lastname || ''}` : 
-    `${course.createdBy?.firstname || ''} ${course.createdBy?.lastname || ''}`
-  }
-  <p onClick={() => {
-    setSelectedCourse(course);
-    setShowInstructorModal(true);
-    fetchInstructors();
-  }} style={{ cursor: 'pointer', color: 'blue', textDecoration: 'underline' }}>
-    Change Instructor
-  </p>
-</td>
-
-                  {/* <td>{course.year}</td> */}
-                  <td><i onClick={()=>window.location='/editcourse?id='+ course.id} className='fa fa-edit' style={{ paddingRight: '10px' }}></i><i onClick={()=>handleDelete(course.id)} className="fa-regular fa-trash-can"></i></td>
+                    {course.updatedBy ? 
+                      `${course.updatedBy?.firstname || ''} ${course.updatedBy?.lastname || ''}` : 
+                      `${course.createdBy?.firstname || ''} ${course.createdBy?.lastname || ''}`
+                    }
+                    {canEditCourse(course) && (
+                      <p onClick={() => {
+                        setSelectedCourse(course);
+                        setShowInstructorModal(true);
+                        fetchInstructors();
+                      }} style={{ cursor: 'pointer', color: 'blue', textDecoration: 'underline' }}>
+                        Change Instructor
+                      </p>
+                    )}
+                  </td>
+                  <td>
+                    {canEditCourse(course) ? (
+                      <>
+                        <i onClick={()=>window.location='/editcourse?id='+ course.id} className='fa fa-edit' style={{ paddingRight: '10px', cursor: 'pointer' }}></i>
+                        <i onClick={()=>handleDelete(course.id)} className="fa-regular fa-trash-can" style={{ cursor: 'pointer' }}></i>
+                      </>
+                    ) : (
+                      <span style={{ color: '#999' }}>View Only</span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </Table>
         </div>
+        
         {/* Pagination */}
         <nav className='d-flex justify-content-end my-5 align-items-center'>
-        <Button
+          <Button
             className={`btn plain-btn ${currentPage === 1 ? 'disabled' : ''}`}
             onClick={handlePrevious}
             disabled={currentPage === 1}
@@ -314,27 +346,27 @@ const handleInstructorChange = async () => {
             Next
           </Button>
         </nav>
-        {/* // Add this Modal component just before the closing DashboardContent tag */}
+        
+        {/* Modal for changing instructor */}
         <Modal show={showInstructorModal} onHide={() => setShowInstructorModal(false)}>
           <Modal.Header closeButton>
             <Modal.Title>Change Instructor</Modal.Title>
           </Modal.Header>
           <Modal.Body className='form-group'>
-          <Select
-           options={instructors}
-            onChange={(selected) => setSelectedInstructor(selected?.value)}
-            placeholder="Select Instructor"
-            className="basic-single"
-            classNamePrefix="select"
-            isClearable
-            isSearchable
-            value={instructors.find(option => option.value === selectedInstructor)}
-            menuPortalTarget={document.body}
-            styles={{
-              menuPortal: base => ({ ...base, zIndex: 9999 })
-            }}
-          />
-
+            <Select
+              options={instructors}
+              onChange={(selected) => setSelectedInstructor(selected?.value)}
+              placeholder="Select Instructor"
+              className="basic-single"
+              classNamePrefix="select"
+              isClearable
+              isSearchable
+              value={instructors.find(option => option.value === selectedInstructor)}
+              menuPortalTarget={document.body}
+              styles={{
+                menuPortal: base => ({ ...base, zIndex: 9999 })
+              }}
+            />
           </Modal.Body>
           <Modal.Footer>
             <Button variant="primary" onClick={handleInstructorChange} className="fw-btn-fill btn-gradient-yellow">

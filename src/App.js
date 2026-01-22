@@ -147,7 +147,7 @@ useEffect(() => {
       
       // Handle localhost - default to Ascend
       if (currentHostname.includes("localhost")) {
-        localStorage.setItem("organizationid", "6666934c93cc381129ed8d75"); 
+        localStorage.setItem("organizationid", "69590b1afc876749446924a5");  //6666934c93cc381129ed8d75
         await fetchOrganizationDetails();
         setIsLoading(false);
         return;
@@ -164,14 +164,14 @@ useEffect(() => {
         id: o._id
       })));
 
-      // ✅ STRICT MATCHING: Must match EXACT hostname
+     
       const matchingOrganization = organizations.find(org => {
         if (!org.domainurl) return false;
         
-        // Clean domain for comparison (remove http://, https://, trailing slash)
+        
         const cleanDomain = org.domainurl
-          .replace(/^https?:\/\//, '')  // Remove protocol
-          .replace(/\/$/, '')            // Remove trailing slash
+          .replace(/^https?:\/\//, '')  
+          .replace(/\/$/, '')            
           .toLowerCase();
         
         const cleanHostname = currentHostname.toLowerCase();

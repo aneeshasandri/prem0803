@@ -274,7 +274,8 @@ const BulkUpload = () => {
           answer4: question.answer4,
           answer5: question.answer5,
           ...(formData.type === "multipleChoice" && {
-            correct_answer: question.correct_answer,
+            // correct_answer: question.correct_answer,
+            correctanswer: [question.correct_answer],
           }),
           ...(formData.type === "chooseTheCorrectAnswer" && {
             correctanswer: question.correctanswer,

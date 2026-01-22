@@ -13,6 +13,7 @@ function CourseCohort() {
 
   const [courseCalendar, setCourseCalendar] = useState([]);
   const [selectedCourse, setSelectedCourse] = useState("");
+  const [selectedCourseCalendarId, setSelectedCourseCalendarId] = useState("");
   const [students, setStudents] = useState([]);
   const [selectedStudents, setSelectedStudents] = useState("");
   const [enrolledCourses, setEnrolledCourses] = useState([]);
@@ -40,38 +41,24 @@ function CourseCohort() {
         const role = localStorage.getItem("roletype");
         let options = [];
         
-        if (role === 'organizationadmin') {
-          options = response.response
-            .filter(cour => cour.organization && cour.organization?.id === organizationid && cour.status === true)
-            .map(cour => {          
-              const startDate = cour.start_date;
-              const endDate = cour.end_date;
-              const dateLabel = startDate === endDate ? startDate : `${startDate} - ${endDate}`;
-              return {
-                value: cour.course.id,
-                label: `${cour.course.course_title} (${dateLabel})`,
-                courseCalendarId: cour.id // Store calendar ID for enrollment
-              };
-            });
-        } else {
-          options = response.response
-            .filter(cour => 
-              cour.organization && 
-              cour.organization?.id === organizationid && 
-              cour.status === true &&
-              (cour.created_user === authorid || (!cour.updatedBy && cour.createdBy?.id === authorid))
-            )
-            .map(cour => {          
-              const startDate = cour.start_date;
-              const endDate = cour.end_date;
-              const dateLabel = startDate === endDate ? startDate : `${startDate} - ${endDate}`;
-              return {
-                value: cour.course.id,
-                label: `${cour.course.course_title} (${dateLabel})`,
-                courseCalendarId: cour.id
-              };
-            });
-        }
+        // For both organizationadmin and teachers - show all active courses in organization
+        options = response.response
+          .filter(cour => 
+            cour.organization && 
+            cour.organization?.id === organizationid && 
+            cour.status === true
+          )
+          .map(cour => {          
+            const startDate = cour.start_date;
+            const endDate = cour.end_date;
+            const dateLabel = startDate === endDate ? startDate : `${startDate} - ${endDate}`;
+            return {
+              value: cour.course.id,
+              label: `${cour.course.course_title} (${dateLabel})`,
+              courseCalendarId: cour.id,
+              courseId: cour.course.id
+            };
+          });
         
         setCourseCalendar(options);
       })
@@ -112,8 +99,15 @@ function CourseCohort() {
     }
   };
   
-  const handleCourseSelect = (event) => {
-    setSelectedCourse(event);
+  const handleCourseSelect = (selectedValue) => {
+    // Find the selected course object to get both course ID and calendar ID
+    const selectedCourseObj = courseCalendar.find(course => course.value === selectedValue);
+    
+    if (selectedCourseObj) {
+      setSelectedCourse(selectedCourseObj.courseId);
+      setSelectedCourseCalendarId(selectedCourseObj.courseCalendarId);
+    }
+    
     fetchStudents();
   };
   
@@ -186,7 +180,7 @@ function CourseCohort() {
     setSelectedStudents(selectedOptions.map(option => option.value));
   };
 
-  // Simplified submit - no time slots needed
+  // Updated submit function with proper course enrollment
   const handleCohortSubmit = async () => {
     try {
       if (!selectedCourse) {
@@ -199,26 +193,47 @@ function CourseCohort() {
         return;
       }
 
-      for (let studentId of selectedStudents) {
-        const enrolledStudent = await get(`/users/${studentId}`);
-        const studentData = enrolledStudent.response;
-  
-        const enrollmentData = {
-          name: studentData.firstname,
-          user: studentId,
-          course: selectedCourse,
-          organization: studentData.organization?.id
-        };
+      let successCount = 0;
+      let failCount = 0;
 
-        const postResponse = await post('/UserCourseEnrollment', enrollmentData);
-        if (postResponse.statusCode !== 201) {
-          toast.error(`Failed to add student ${studentData.firstname} to course`);
+      for (let studentId of selectedStudents) {
+        try {
+          const enrolledStudent = await get(`users/${studentId}`);
+          const studentData = enrolledStudent.response;
+    
+          const enrollmentData = {
+            name: studentData.firstname,
+            user: studentId,
+            course: selectedCourse,
+            organization: organizationid,
+            courseCalendar: selectedCourseCalendarId,
+            createdBy: authorid,
+            assignedBy: authorid
+          };
+
+          const postResponse = await post('UserCourseEnrollment', enrollmentData);
+          
+          if (postResponse.statusCode === 201) {
+            successCount++;
+          } else {
+            failCount++;
+            console.error(`Failed to add student ${studentData.firstname}`);
+          }
+        } catch (error) {
+          failCount++;
+          console.error(`Error enrolling student ${studentId}:`, error);
         }
       }
-  
-      toast.success('All students added successfully', {
-        onClose: () => window.location.reload(),
-      });
+
+      if (successCount > 0) {
+        toast.success(`${successCount} student(s) added successfully`, {
+          onClose: () => window.location.reload(),
+        });
+      }
+      
+      if (failCount > 0) {
+        toast.error(`Failed to add ${failCount} student(s)`);
+      }
       
     } catch (error) {
       console.error('Error handling cohort submission:', error);
