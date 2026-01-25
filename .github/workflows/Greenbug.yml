@@ -29,7 +29,7 @@ on:
           - studycenter
           - mathsclasses
           - phantom
-          - sigmaai  # Added SigmaAI
+          - sigmaai  
 
 jobs:
   build:

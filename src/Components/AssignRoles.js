@@ -14,13 +14,14 @@ function AssignRoles() {
     const [activitiesList, setActivitiesList] = useState([]);
     const [assignedGroups, setAssignedGroups] = useState([]);
     const [organizationPlan, setOrganizationPlan] = useState([]);
+    
     useEffect(() => {
         fetchOrganizationOptions();
         fetchRolesOptions();
     }, []);
+    
     const fetchOrganizationOptions = async () => {
         try {
-          
             const organizationid = localStorage.getItem("organizationid");
             const response = await get('organization');
             
@@ -32,7 +33,8 @@ function AssignRoles() {
         } catch (error) {
             console.error('Error fetching organization options:', error);
         }
-      };
+    };
+    
     const fetchRolesOptions = async () => {
         try {
             var organizationid = localStorage.getItem("organizationid");
@@ -49,40 +51,120 @@ function AssignRoles() {
             console.error('Error fetching roles options:', error);
         }
     };
+    
     const fetchGroupOptions = async (plan) => {
         try {
+            // Step 1: Fetch subscription-based activities
             const response = await get('subscription_type_activity');
+            const subscriptionData = response.response.filter(item => 
+                item.subscriptionType === plan
+            );
             
-            // Filter items where subscriptionType matches the plan
-            const filteredData = response.response.filter(item => item.subscriptionType === plan);
+            // Step 2: Fetch ALL roleactivity data (not filtered by specific user role)
+            // This shows ALL possible activity groups that can be assigned
+            const roleActivityResponse = await get('roleactivity');
             
-            // Extract unique activity groups from the filtered data
-            const uniqueGroups = [];
-            const groupIds = new Set();
+            console.log('📋 Subscription Activities:', subscriptionData.length);
+            console.log('📋 Role Activities:', roleActivityResponse.response?.length);
             
-            filteredData.forEach(item => {
-                if (item.activityGroups && !groupIds.has(item.activityGroups.id)) {
-                    groupIds.add(item.activityGroups.id);
-                    uniqueGroups.push(item.activityGroups);
+            // Step 3: Create a map to store all unique activity groups
+            const activityGroupsMap = new Map();
+            const activitiesDataMap = new Map();
+            
+            // Add subscription-based activity groups
+            subscriptionData.forEach(item => {
+                if (item.activityGroups) {
+                    const groupId = item.activityGroups.id;
+                    
+                    if (!activityGroupsMap.has(groupId)) {
+                        activityGroupsMap.set(groupId, item.activityGroups);
+                        activitiesDataMap.set(groupId, []);
+                    }
+                    
+                    // Add activities for this group
+                    if (item.activity) {
+                        const existingActivities = activitiesDataMap.get(groupId);
+                        item.activity.forEach(act => {
+                            if (!existingActivities.some(a => a.id === act.id)) {
+                                existingActivities.push(act);
+                            }
+                        });
+                    }
                 }
             });
             
-            // Store the complete filtered data for later use
-            setActivitiesList(filteredData);
+            // Step 4: Add role-based activity groups (this includes Documents!)
+            roleActivityResponse.response.forEach(item => {
+                if (item.activity_group && item.activity_group._id) {
+                    const groupId = item.activity_group._id;
+                    
+                    if (!activityGroupsMap.has(groupId)) {
+                        // New activity group from roleactivity
+                        activityGroupsMap.set(groupId, {
+                            id: item.activity_group._id,
+                            name: item.activity_group.name,
+                            icon: item.activity_group.icon,
+                            index: item.activity_group.index
+                        });
+                        activitiesDataMap.set(groupId, []);
+                    }
+                    
+                    // Add activities for this group
+                    if (Array.isArray(item.activity)) {
+                        const existingActivities = activitiesDataMap.get(groupId);
+                        item.activity.forEach(act => {
+                            if (act && act._id) {
+                                if (!existingActivities.some(a => a.id === act._id)) {
+                                    existingActivities.push({
+                                        id: act._id,
+                                        name: act.name,
+                                        url: act.url
+                                    });
+                                }
+                            }
+                        });
+                    }
+                }
+            });
             
-            // Create options for the groups dropdown
-            const groupsOptions = uniqueGroups.map(group => ({
+            // Step 5: Convert maps to arrays
+            const allActivityGroups = Array.from(activityGroupsMap.values());
+            
+            // Sort by index
+            allActivityGroups.sort((a, b) => {
+                const indexA = a.index || 999;
+                const indexB = b.index || 999;
+                return indexA - indexB;
+            });
+            
+            // Create activities list in the format expected by the component
+            const activitiesList = allActivityGroups.map(group => ({
+                activityGroups: group,
+                activity: activitiesDataMap.get(group.id) || []
+            }));
+            
+            // Debug output
+            console.log('✅ Total Activity Groups:', allActivityGroups.length);
+            allActivityGroups.forEach(group => {
+                const activities = activitiesDataMap.get(group.id) || [];
+                console.log(`📁 ${group.name}: ${activities.length} activities`);
+            });
+            
+            setActivitiesList(activitiesList);
+            
+            // Create options for the group dropdown
+            const groupsOptions = allActivityGroups.map(group => ({
                 value: group.id,
                 label: group.name
             }));
             
             setOptionsGroups(groupsOptions);
+            
         } catch (error) {
             console.error('Error fetching activities options:', error);
         }
     };
     
-
     const handleGroupChange = (selectedGroupOption, index) => {
         const updatedGroups = [...assignedGroups];
         updatedGroups[index].group = selectedGroupOption;
@@ -104,7 +186,6 @@ function AssignRoles() {
         setAssignedGroups(updatedGroups);
     };
     
-
     const handleChange = (selectedOption, index) => {
         const updatedGroups = [...assignedGroups];
         updatedGroups[index].selectedActivities = selectedOption;
@@ -117,11 +198,6 @@ function AssignRoles() {
             { group: null, activities: [], selectedActivities: [] }
         ]);
     };
-
-    // const handleRemoveGroup = (index) => {
-    //     
-    //     setAssignedGroups(prevGroups => prevGroups.filter((group, i) => i !== index));
-    // };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -142,7 +218,6 @@ function AssignRoles() {
         }
 
         try {
-            
             const dataToSend = assignedGroups.map(group => ({
                 role: selectedOptionRoles,
                 activity_group: group.group,
@@ -162,7 +237,6 @@ function AssignRoles() {
             console.error('Error submitting form:', error);
         }
     };
-    
 
     return (
         <DashboardContent pageTitle="Assign Roles">
@@ -202,14 +276,6 @@ function AssignRoles() {
                                                     required
                                                 />
                                             </Col>
-                                            {/* <Col md={2} className="form-group d-flex align-items-end">
-                                                <Button
-                                                    className="btn-fill-lg btn-gradient-yellow btn-hover-bluedark"
-                                                    onClick={() => handleRemoveGroup(index)}
-                                                >
-                                                    Remove
-                                                </Button>
-                                            </Col> */}
                                         </Row>
                                     ))}
                                     <Row>

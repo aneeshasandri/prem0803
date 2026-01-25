@@ -34,21 +34,34 @@ function CourseCohort() {
     }
   }, [location.search]);
 
-  // Fetch course calendar data
+  // Fetch course calendar data with filtering for expired courses
   useEffect(() => {
-    get("coursecalendar")
-      .then((response) => {
-        const role = localStorage.getItem("roletype");
-        let options = [];
+    const fetchCoursesData = async () => {
+      try {
+        const calendarResponse = await get("coursecalendar");
+        const coursesResponse = await get("course");
         
-        // For both organizationadmin and teachers - show all active courses in organization
-        options = response.response
-          .filter(cour => 
-            cour.organization && 
-            cour.organization?.id === organizationid && 
-            cour.status === true
-          )
-          .map(cour => {          
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        
+        // Get active courses from calendar that aren't expired
+        const activeCourses = calendarResponse.response
+          .filter(cour => {
+            if (!cour.organization || cour.organization?.id !== organizationid) {
+              return false;
+            }
+            
+            if (cour.status !== true) {
+              return false;
+            }
+            
+            // Check if course is not expired
+            const endDate = new Date(cour.end_date);
+            endDate.setHours(0, 0, 0, 0);
+            
+            return endDate >= today;
+          })
+          .map(cour => {
             const startDate = cour.start_date;
             const endDate = cour.end_date;
             const dateLabel = startDate === endDate ? startDate : `${startDate} - ${endDate}`;
@@ -60,12 +73,37 @@ function CourseCohort() {
             };
           });
         
-        setCourseCalendar(options);
-      })
-      .catch((error) =>
-        console.error("Error fetching course calendar:", error)
-      );
-  }, []);
+        // Get course IDs that are already in the calendar
+        const courseIdsInCalendar = calendarResponse.response
+          .filter(cour => cour.organization?.id === organizationid)
+          .map(cour => cour.course.id);
+        
+        // Get courses that are NOT in the calendar yet
+        const coursesNotInCalendar = coursesResponse.response
+          .filter(course => 
+            !courseIdsInCalendar.includes(course.id) &&
+            course.organization?.id === organizationid &&
+            course.status === true
+          )
+          .map(course => ({
+            value: course.id,
+            label: `${course.course_title} (Not Scheduled)`,
+            courseCalendarId: null,
+            courseId: course.id
+          }));
+        
+        // Combine both lists
+        const allAvailableCourses = [...activeCourses, ...coursesNotInCalendar]
+          .sort((a, b) => a.label.localeCompare(b.label));
+        
+        setCourseCalendar(allAvailableCourses);
+      } catch (error) {
+        console.error("Error fetching courses:", error);
+      }
+    };
+    
+    fetchCoursesData();
+  }, [organizationid]);
 
   const fetchStudents = async () => {
     try {

@@ -18,7 +18,6 @@ function Sidebar({ isOpen, toggleSidebar }) {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [lessonsMenu, setLessonsMenu] = useState(null);
 
-
     const fetchMenuData = useCallback(async () => {
         try {
             const userRoleId = localStorage.getItem("roleid");
@@ -72,10 +71,24 @@ function Sidebar({ isOpen, toggleSidebar }) {
       
     const fetchGroupOptions = async (plan) => {
         try {
+            // Step 1: Fetch subscription-based activities
             const response = await get('subscription_type_activity');            
             const responseData = response.response.filter(item => item.subscriptionType === plan);
+            
+            // Step 2: Fetch role-based activities
+            const userRoleId = localStorage.getItem("roleid");
+            let roleActivityResponse;
+            
+            try {
+                roleActivityResponse = await get(`roleactivity/role/${userRoleId}`);
+                console.log('📋 Role Activities fetched:', roleActivityResponse.response?.length);
+            } catch (error) {
+                console.error('Error fetching role activities:', error);
+                roleActivityResponse = { response: [] };
+            }
+            
+            // Step 3: Filter subscription data based on role type
             let filteredMenuData;
-
             if (roletype !== 'Student') {
                 // For non-students (teachers, OA), filter out only student-specific menus
                 filteredMenuData = responseData.filter(item => 
@@ -87,13 +100,93 @@ function Sidebar({ isOpen, toggleSidebar }) {
                 filteredMenuData = responseData;
             }
             
-            const activities = filteredMenuData.map(item => ({
+            // Step 4: Convert subscription data to standard format
+            const subscriptionActivities = filteredMenuData.map(item => ({
                 activityGroup: item.activityGroups,
-                activities: item.activity
+                activities: item.activity || []
             }));
-    
-            setActivitiesList(activities.map(item => item.activityGroup));
-            setSuperMenuData(activities);
+
+            // Step 5: Process role activities and group by activity_group (remove duplicates)
+            const roleActivities = [];
+            if (roleActivityResponse.response && roleActivityResponse.response.length > 0) {
+                const groupedByActivityGroup = {};
+                
+                roleActivityResponse.response.forEach(item => {
+                    const groupId = item.activity_group?._id;
+                    const groupData = item.activity_group;
+                    
+                    // Only process active items with valid activity_group
+                    if (groupId && groupData && item.status === true) {
+                        if (!groupedByActivityGroup[groupId]) {
+                            groupedByActivityGroup[groupId] = {
+                                activityGroup: groupData,
+                                activities: []
+                            };
+                        }
+                        
+                        // Add activities to the group (avoid duplicates)
+                        if (Array.isArray(item.activity)) {
+                            item.activity.forEach(act => {
+                                if (act && act._id) {
+                                    const activityExists = groupedByActivityGroup[groupId].activities.some(
+                                        existing => existing._id === act._id
+                                    );
+                                    
+                                    if (!activityExists) {
+                                        groupedByActivityGroup[groupId].activities.push(act);
+                                    }
+                                }
+                            });
+                        }
+                    }
+                });
+                
+                // Convert grouped object to array
+                roleActivities.push(...Object.values(groupedByActivityGroup));
+            }
+
+            // Step 6: Merge subscription and role activities
+            const mergedActivities = [...subscriptionActivities];
+            
+            roleActivities.forEach(roleItem => {
+                const existingIndex = mergedActivities.findIndex(subItem => 
+                    subItem.activityGroup?._id === roleItem.activityGroup?._id
+                );
+                
+                if (existingIndex >= 0) {
+                    // Activity group exists in subscription, merge activities
+                    const existingActivities = mergedActivities[existingIndex].activities || [];
+                    const newActivities = roleItem.activities || [];
+                    
+                    const combinedActivities = [...existingActivities];
+                    newActivities.forEach(newAct => {
+                        if (!combinedActivities.some(act => act._id === newAct._id)) {
+                            combinedActivities.push(newAct);
+                        }
+                    });
+                    
+                    mergedActivities[existingIndex].activities = combinedActivities;
+                } else {
+                    // New activity group from roleactivity, add it
+                    mergedActivities.push(roleItem);
+                }
+            });
+
+            // Step 7: Sort by index
+            mergedActivities.sort((a, b) => {
+                const indexA = a.activityGroup?.index || 999;
+                const indexB = b.activityGroup?.index || 999;
+                return indexA - indexB;
+            });
+
+            // Debug output
+            console.log('✅ Final merged activities:', mergedActivities.length);
+            mergedActivities.forEach(item => {
+                console.log(`📁 ${item.activityGroup?.name}: ${item.activities?.length || 0} activities`);
+            });
+
+            setActivitiesList(mergedActivities.map(item => item.activityGroup));
+            setSuperMenuData(mergedActivities);
         } catch (error) {
             console.error('Error fetching activities options:', error);
         }
