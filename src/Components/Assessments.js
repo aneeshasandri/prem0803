@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import DashboardContent from './DashboardContent';
 import "bootstrap/dist/css/bootstrap.min.css";
@@ -124,8 +125,9 @@ function Assessments() {
           qun => qun.role?.roletype === 'superadmin'
         ); 
       } else if (role === 'organizationadmin') {
+        // OA can see both: quizzes in their organization AND quizzes without organization (Super Admin quizzes)
         qundata = assessmentsResponse.response.filter(
-          qun => qun.organization && qun.organization === organizationid
+          qun => (qun.organization && qun.organization === organizationid) || !qun.organization
         );
       } else {
         qundata = assessmentsResponse.response.filter(

@@ -45,3 +45,31 @@
     color: #ffa901 !important;
     text-decoration: underline !important;
 }
+
+/* Completion status colors */
+.accordion-header.completed,
+.chapter-item.completed,
+.lesson-item.completed {
+    background-color: #28a745 !important;
+    color: white !important;
+    transition: background-color 0.3s ease;
+}
+
+.accordion-header.completed:hover,
+.chapter-item.completed:hover,
+.lesson-item.completed:hover {
+    background-color: #218838 !important;
+}
+
+/* Partial completion indicator */
+.accordion-header:not(.completed),
+.chapter-item:not(.completed),
+.lesson-item:not(.completed) {
+    transition: background-color 0.3s ease;
+}
+
+/* Check icon styling */
+.lesson-item .fa-check {
+    color: white;
+    font-weight: bold;
+}

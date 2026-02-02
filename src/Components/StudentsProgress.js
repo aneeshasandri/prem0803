@@ -92,11 +92,27 @@ function StudentsProgress() {
     }
   };
 
+  // ✅ UPDATED: Now fetches tab events too
   const fetchEventsForStudent = async (studentId) => {
     try {
+      // Fetch TAB events (NEW)
+      const tabResponse = await get("globalevents/user/" + studentId + "?type=tabevent");
+      
       // Fetch lesson events
       const lessonResponse = await get("globalevents/user/" + studentId + "?type=lessonevent");
       
+      // Fetch course completed events
+      const completedResponse = await get("globalevents/user/" + studentId + "?type=coursecompleted");
+
+      // Organize tab events by course ID, keep most recent
+      const tabEventsByCourse = tabResponse.response.reduce((acc, event) => {
+        const courseId = event.course;
+        if (!acc[courseId] || new Date(event.createdAt) > new Date(acc[courseId].createdAt)) {
+          acc[courseId] = event;
+        }
+        return acc;
+      }, {});
+
       // Organize lesson events by course ID and keep only the most recent one
       const lessonEventsByCourse = lessonResponse.response.reduce((acc, event) => {
         const courseId = event.course;
@@ -106,9 +122,6 @@ function StudentsProgress() {
         return acc;
       }, {});
 
-      // Fetch course completed events
-      const completedResponse = await get("globalevents/user/" + studentId + "?type=coursecompleted");
-
       // Organize course completed events by course ID
       const courseCompletedEventsByCourse = completedResponse.response.reduce((acc, event) => {
         const courseId = event.course;
@@ -117,24 +130,29 @@ function StudentsProgress() {
       }, {});
 
       return {
+        tabEvents: tabEventsByCourse,
         lessonEvents: lessonEventsByCourse,
         completedEvents: courseCompletedEventsByCourse
       };
     } catch (error) {
       console.error("Error fetching events for student:", error);
-      return { lessonEvents: {}, completedEvents: {} };
+      return { tabEvents: {}, lessonEvents: {}, completedEvents: {} };
     }
   };
 
+  // ✅ UPDATED: Now checks tab events with priority
   const getProgressStatus = (events, courseId) => {
     if (!events) return "No progress recorded";
     
-    const { completedEvents, lessonEvents } = events;
+    const { completedEvents, lessonEvents, tabEvents } = events;
     
+    // Priority: Course Completed > Lesson Completed > Tab Completed > No Progress
     if (completedEvents[courseId]) {
       return "Course Completed";
     } else if (lessonEvents[courseId]) {
-      return lessonEvents[courseId].name;
+      return lessonEvents[courseId].name; // Full lesson completed
+    } else if (tabEvents[courseId]) {
+      return tabEvents[courseId].name; // Individual tab completed
     } else {
       return "No progress recorded";
     }

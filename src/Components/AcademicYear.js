@@ -41,7 +41,8 @@ function AcademicYear() {
           <div className="card-body">
             <div className="heading-layout1">
               <div className="item-title">
-                <h3>Edit Academic Year</h3>
+                {/* <h3>Edit Academic Year</h3> */}
+                <h3>Academic Year</h3>
               </div>
             </div>
             <div className="student-info">
@@ -49,17 +50,31 @@ function AcademicYear() {
                 <Col md={4}>
                   <div className="form-group">
                     <label htmlFor="year">Year</label>
-                    <input
+                    {/* <input
                       type="number"
                       className="form-control"
                       id="year"
                       value={year}
                       onChange={(e) => setYear(e.target.value)}
-                    />
+                    />*/}
+                    <input
+  type="number"
+  className="form-control"
+  id="year"
+  value={year}
+  onChange={(e) => setYear(e.target.value)}
+  readOnly
+  disabled
+  style={{ backgroundColor: '#e9ecef', cursor: 'not-allowed' }}
+/>
+
                   </div>
-                  <button type="submit" className="mt-5 btn-fill-lg btn-gradient-yellow btn-hover-bluedark">
+                  {/* <button type="submit" className="mt-5 btn-fill-lg btn-gradient-yellow btn-hover-bluedark">
                     Save Year
-                  </button>
+                  </button> */}
+                  <button type="submit" className="mt-5 btn-fill-lg btn-gradient-yellow btn-hover-bluedark" style={{ display: 'none' }}>
+  Save Year
+</button>
                 </Col>
               </form>
             </div>

@@ -31,14 +31,29 @@ function DefaultCourse() {
           var organizationid = localStorage.getItem("organizationid");
           var authorid = localStorage.getItem("authorid");
           var coursedata ='';
+          
           if (role === 'superadmin') {
             coursedata = response.response.filter(admin => admin.role?.roletype !== "employee" && admin.role?.roletype !== "organizationadmin" );
           } else if (role === 'organizationadmin') {
-            coursedata = response.response.filter(admin => admin.organization && admin.organization === organizationid);
+            coursedata = response.response.filter(course => {
+              const belongsToOrg = course.organization && course.organization === organizationid;
+              const isSuperAdminCourse = !course.organization;
+              const assignedToOrgInstructor = !course.organization && 
+                course.updatedBy && 
+                course.updatedBy.organization?.id === organizationid;
+              
+              return belongsToOrg || isSuperAdminCourse || assignedToOrgInstructor;
+            });
           } else {
-            // For teachers/instructors - show all courses in their organization
-            coursedata = response.response.filter(admin => admin.organization && admin.organization === organizationid);
+            coursedata = response.response.filter(course => {
+              const belongsToOrg = course.organization && course.organization === organizationid;
+              const assignedToMe = !course.organization && 
+                (course.updatedBy?.id === authorid || (!course.updatedBy && course.createdBy?.id === authorid));
+              
+              return belongsToOrg || assignedToMe;
+            });
           }
+          
           coursedata.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
             setDefaultCourse(coursedata);
@@ -59,7 +74,6 @@ function DefaultCourse() {
   async function handleDelete(orgId) {
     try {
       await del(`courses/${orgId}`);
-      // Refresh organizations after deletion
       fetchDefaultCourse();
     } catch (error) {
       console.error('Error deleting organization:', error);
@@ -84,7 +98,7 @@ function DefaultCourse() {
     });
   
     setFilteredDefaultCourse(filteredCourses);
-    setCurrentPage(1); // Reset pagination to first page when filtering
+    setCurrentPage(1);
   };
   
   const sortColumns = (key) => {
@@ -97,13 +111,10 @@ function DefaultCourse() {
     const sortedCourses = [...filteredDefaultCourse].sort((a, b) => {
       let aValue, bValue;
   
-      // Check which column is being sorted
       if (key === 'price' || key === 'discount') {
-        // Sort `price` and `discount` as numbers
         aValue = parseFloat(a[key]) || 0;
         bValue = parseFloat(b[key]) || 0;
        } else if (key === 'createdBy?.firstname') {
-        // Sort by updatedBy if available, otherwise use createdBy
         aValue = a.updatedBy ? 
           `${a.updatedBy?.firstname || ''} ${a.updatedBy?.lastname || ''}`.trim().toLowerCase() :
           `${a.createdBy?.firstname || ''} ${a.createdBy?.lastname || ''}`.trim().toLowerCase();
@@ -127,25 +138,39 @@ function DefaultCourse() {
     setFilteredDefaultCourse(sortedCourses);
   };
   
-  // Add this function to fetch instructors
   const fetchInstructors = async () => {
     var organizationid = localStorage.getItem("organizationid");
+    var role = localStorage.getItem("roletype");
 
     try {
       const response = await get('users');
-      const formattedInstructors = response.response
-      .filter(instructor => instructor?.role?.roletype !== 'Student' && instructor?.organization?.id === organizationid)
-      .map(instructor => ({
-        value: instructor.id,
-        label: `${instructor.firstname} ${instructor.lastname} (${instructor.email})`
-      }));
+      let formattedInstructors;
+      
+      if (!selectedCourse?.organization) {
+        formattedInstructors = response.response
+          .filter(instructor => instructor?.role?.roletype !== 'Student')
+          .map(instructor => ({
+            value: instructor.id,
+            label: `${instructor.firstname} ${instructor.lastname} (${instructor.email})`
+          }));
+      } else {
+        formattedInstructors = response.response
+          .filter(instructor => 
+            instructor?.role?.roletype !== 'Student' && 
+            instructor?.organization?.id === organizationid
+          )
+          .map(instructor => ({
+            value: instructor.id,
+            label: `${instructor.firstname} ${instructor.lastname} (${instructor.email})`
+          }));
+      }
+      
       setInstructors(formattedInstructors);
     } catch (error) {
       console.error('Error fetching instructors:', error);
     }
   };
 
-  // Add this function to handle instructor change
   const handleInstructorChange = async () => {
     try {
       const formdata = { updatedBy: selectedInstructor};
@@ -156,23 +181,45 @@ function DefaultCourse() {
         console.error('Failed to change instructor');
       }
       setShowInstructorModal(false);
-      fetchDefaultCourse(); // Refresh the course list
+      setSelectedInstructor(null);
+      fetchDefaultCourse();
     } catch (error) {
       console.error('Error changing instructor:', error);
     }
   };
 
-  // Check if user can edit/delete courses
   const canEditCourse = (course) => {
     var role = localStorage.getItem("roletype");
     var authorid = localStorage.getItem("authorid");
+    var organizationid = localStorage.getItem("organizationid");
     
-    if (role === 'superadmin' || role === 'organizationadmin') {
+    if (role === 'superadmin') {
       return true;
     }
     
-    // For teachers - only allow edit/delete if they created the course
+    if (role === 'organizationadmin') {
+      if (!course.organization) {
+        return true;
+      }
+      return course.organization === organizationid;
+    }
+    
+    if (!course.organization) {
+      return course.updatedBy?.id === authorid;
+    }
+    
     return (course.updatedBy?.id === authorid || (!course.updatedBy && course.createdBy?.id === authorid));
+  };
+
+  const canOnlyAssignInstructor = (course) => {
+    var role = localStorage.getItem("roletype");
+    var organizationid = localStorage.getItem("organizationid");
+    
+    if (role === 'organizationadmin' && !course.organization) {
+      return true;
+    }
+    
+    return false;
   };
 
   const indexOfLastcourse = currentPage * DefaultCoursePerPage;
@@ -218,7 +265,6 @@ function DefaultCourse() {
     setCurrentPage(1);
   };
 
-  // Check if current user can create courses
   const canCreateCourse = () => {
     var role = localStorage.getItem("roletype");
     return role === 'superadmin' || role === 'organizationadmin';
@@ -276,11 +322,13 @@ function DefaultCourse() {
             </thead>
 
             <tbody id="requestedDefaultCourse">
-              {/* Render Default Course */}
               {currentcourses.map((course, index) => (
                 <tr key={index}>
                   <td><img src={course.thumbnail} alt='courseimage' width={100}></img></td>
-                  <td>{course.course_title}</td>
+                  <td>
+                    {course.course_title}
+                    {!course.organization && <span className="badge bg-info ms-2">Global</span>}
+                  </td>
                   <td>{course?.category?.industry}</td>
                   <td>{course.price}</td>
                   <td>{course.discount || "-"}</td>
@@ -289,7 +337,7 @@ function DefaultCourse() {
                       `${course.updatedBy?.firstname || ''} ${course.updatedBy?.lastname || ''}` : 
                       `${course.createdBy?.firstname || ''} ${course.createdBy?.lastname || ''}`
                     }
-                    {canEditCourse(course) && (
+                    {(canEditCourse(course) || canOnlyAssignInstructor(course)) && (
                       <p onClick={() => {
                         setSelectedCourse(course);
                         setShowInstructorModal(true);
@@ -300,11 +348,13 @@ function DefaultCourse() {
                     )}
                   </td>
                   <td>
-                    {canEditCourse(course) ? (
+                    {canEditCourse(course) && !canOnlyAssignInstructor(course) ? (
                       <>
                         <i onClick={()=>window.location='/editcourse?id='+ course.id} className='fa fa-edit' style={{ paddingRight: '10px', cursor: 'pointer' }}></i>
                         <i onClick={()=>handleDelete(course.id)} className="fa-regular fa-trash-can" style={{ cursor: 'pointer' }}></i>
                       </>
+                    ) : canOnlyAssignInstructor(course) ? (
+                      <span style={{ color: '#999' }}>Assign Only</span>
                     ) : (
                       <span style={{ color: '#999' }}>View Only</span>
                     )}
@@ -315,7 +365,6 @@ function DefaultCourse() {
           </Table>
         </div>
         
-        {/* Pagination */}
         <nav className='d-flex justify-content-end my-5 align-items-center'>
           <Button
             className={`btn plain-btn ${currentPage === 1 ? 'disabled' : ''}`}
@@ -347,8 +396,10 @@ function DefaultCourse() {
           </Button>
         </nav>
         
-        {/* Modal for changing instructor */}
-        <Modal show={showInstructorModal} onHide={() => setShowInstructorModal(false)}>
+        <Modal show={showInstructorModal} onHide={() => {
+          setShowInstructorModal(false);
+          setSelectedInstructor(null);
+        }}>
           <Modal.Header closeButton>
             <Modal.Title>Change Instructor</Modal.Title>
           </Modal.Header>
@@ -369,7 +420,7 @@ function DefaultCourse() {
             />
           </Modal.Body>
           <Modal.Footer>
-            <Button variant="primary" onClick={handleInstructorChange} className="fw-btn-fill btn-gradient-yellow">
+            <Button variant="primary" onClick={handleInstructorChange} className="fw-btn-fill btn-gradient-yellow" disabled={!selectedInstructor}>
               Save Changes
             </Button>
           </Modal.Footer>

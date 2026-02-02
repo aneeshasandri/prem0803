@@ -15,7 +15,8 @@ function Students() {
   const [courseFilter, setCourseFilter] = useState("");
   const [courseCalendarTimeSlots, setCourseCalendarTimeSlots] = useState([]);
   const [sortColumn, setSortColumn] = useState('');
-  const [sortDirection, setSortDirection] = useState('asc'); // 'asc' or 'desc'
+  const [sortDirection, setSortDirection] = useState('asc');
+  const [courseStatuses, setCourseStatuses] = useState({}); // Store course completion statuses
   
   useEffect(() => {
     fetchStudents();
@@ -34,21 +35,12 @@ function Students() {
         studentsData = response.response.filter(
           (emp) => emp?.organization && emp?.organization?.id === organizationid
         );
-        // const responseD = await get("users");
-        // students = responseD.response.filter(
-        //   (emp) =>
-        //     emp?.organization &&
-        //     emp?.organization?.id === organizationid &&
-        //     emp?.role &&
-        //     emp?.role.roletype === "Student"
-        // );
       } else {
         studentsData = response.response.filter(
           (emp) =>
             emp?.organization?.id === organizationid &&
           (emp?.course?.updatedBy?.id === authorid || (!emp?.course?.updatedBy && emp?.course?.createdBy?.id === authorid))
         );
-        debugger
         const responseD = await get("users");
         students = responseD.response.filter(
           (emp) =>
@@ -61,8 +53,44 @@ function Students() {
       setFilteredStudents(studentsData);
       setStud(students);
       setFilteredStud(students);
+      
+      // Fetch course statuses for all students
+      await fetchCourseStatuses(studentsData);
     } catch (error) {
       console.error("Error fetching Students:", error);
+    }
+  };
+
+  const fetchCourseStatuses = async (studentsData) => {
+    try {
+      const statusMap = {};
+      
+      // Get all unique user IDs from students data
+      const userIds = [...new Set(studentsData.map(emp => emp?.user?.id).filter(Boolean))];
+      
+      // Fetch completion status for each user
+      for (const userId of userIds) {
+        try {
+          const response = await get(`globalevents/user/${userId}?type=coursecompleted`);
+          const completedCourseIds = response.response.map(event => event.course);
+          
+          // Map each course completion to user
+          studentsData.forEach(emp => {
+            if (emp?.user?.id === userId && emp?.course?.id) {
+              const key = `${userId}_${emp.course.id}`;
+              statusMap[key] = completedCourseIds.includes(emp.course.id) 
+                ? "Completed" 
+                : "In Progress";
+            }
+          });
+        } catch (error) {
+          console.error(`Error fetching status for user ${userId}:`, error);
+        }
+      }
+      
+      setCourseStatuses(statusMap);
+    } catch (error) {
+      console.error("Error fetching course statuses:", error);
     }
   };
 
@@ -74,6 +102,7 @@ function Students() {
       console.error("Error fetching time slots:", error);
     }
   };
+
   const handleSort = (column) => {
     const direction = sortColumn === column && sortDirection === 'asc' ? 'desc' : 'asc';
     setSortColumn(column);
@@ -83,12 +112,19 @@ function Students() {
       const valA = getNestedValue(a, column);
       const valB = getNestedValue(b, column);
   
-    // Handle the Mode column separately
-    if (column === 'courseCalendarTimeSlots') {
-      const modeA = valA === null ? 'Online' : 'Offline';
-      const modeB = valB === null ? 'Online' : 'Offline';
-      return direction === 'asc' ? modeA.localeCompare(modeB) : modeB.localeCompare(modeA);
-    }
+      // Handle the Mode column separately
+      if (column === 'courseCalendarTimeSlots') {
+        const modeA = valA === null ? 'Online' : 'Offline';
+        const modeB = valB === null ? 'Online' : 'Offline';
+        return direction === 'asc' ? modeA.localeCompare(modeB) : modeB.localeCompare(modeA);
+      }
+
+      // Handle the Status column
+      if (column === 'status') {
+        const statusA = getStatusForStudent(a);
+        const statusB = getStatusForStudent(b);
+        return direction === 'asc' ? statusA.localeCompare(statusB) : statusB.localeCompare(statusA);
+      }
 
       if (valA < valB) return direction === 'asc' ? -1 : 1;
       if (valA > valB) return direction === 'asc' ? 1 : -1;
@@ -104,7 +140,13 @@ function Students() {
       return value ? value[key] : '';
     }, obj);
   };
-  
+
+  // Helper function to get status for a student
+  const getStatusForStudent = (emp) => {
+    if (!emp?.user?.id || !emp?.course?.id) return '-';
+    const key = `${emp.user.id}_${emp.course.id}`;
+    return courseStatuses[key] || 'Loading...';
+  };
   
   const handleChange = (e) => {
     setSearchQuery(e.target.value);
@@ -121,6 +163,7 @@ function Students() {
       const phoneNumber = emp?.user?.phoneNumber?.toLowerCase() || '';
       const courseTitle = emp?.course?.course_title?.toLowerCase() || '';
       const mode = emp?.courseCalendarTimeSlots === null ? "online" : "offline";
+      const status = getStatusForStudent(emp).toLowerCase();
   
       const matchesSearchQuery =
         fullName.includes(lowerCaseQuery) ||
@@ -128,7 +171,8 @@ function Students() {
         email.includes(lowerCaseQuery) ||
         phoneNumber.includes(lowerCaseQuery) ||
         courseTitle.includes(lowerCaseQuery) ||
-        mode.includes(lowerCaseQuery); // Match for Online/Offline
+        mode.includes(lowerCaseQuery) ||
+        status.includes(lowerCaseQuery);
   
       const matchesCourseFilter = course
         ? emp?.course?.course_title.toLowerCase().includes(course?.toLowerCase())
@@ -150,7 +194,7 @@ function Students() {
         fullName.includes(lowerCaseQuery) ||
         (emp?.email && emp?.email.toLowerCase().includes(lowerCaseQuery)) ||
         (emp?.phoneNumber && emp?.phoneNumber.toLowerCase().includes(lowerCaseQuery)) ||
-        mode.includes(lowerCaseQuery); // Match for Online/Offline
+        mode.includes(lowerCaseQuery);
   
       return matchesSearchQuery;
     });
@@ -167,18 +211,17 @@ function Students() {
 
   const indexOfLastEmp = currentPage * studentsPerPage;
   const indexOfFirstEmp = indexOfLastEmp - studentsPerPage;
-  // const currentEmps = mergedData.slice(indexOfFirstEmp, indexOfLastEmp);
+  
   const currentEmps = [...filteredStudents]
-  .sort((a, b) => {
-    const valA = getNestedValue(a, sortColumn);
-    const valB = getNestedValue(b, sortColumn);
-    
-    if (valA < valB) return sortDirection === 'asc' ? -1 : 1;
-    if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
-    return 0;
-  })
-  .slice(indexOfFirstEmp, indexOfLastEmp);
-
+    .sort((a, b) => {
+      const valA = getNestedValue(a, sortColumn);
+      const valB = getNestedValue(b, sortColumn);
+      
+      if (valA < valB) return sortDirection === 'asc' ? -1 : 1;
+      if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
+      return 0;
+    })
+    .slice(indexOfFirstEmp, indexOfLastEmp);
 
   async function handleDelete(Id) {
     try {
@@ -222,15 +265,18 @@ function Students() {
       setCurrentPage(currentPage + 1);
     }
   };
-  const renderDate =(createdDate) => {
-    const date = new Date(createdDate)
+
+  const renderDate = (createdDate) => {
+    const date = new Date(createdDate);
     return date.toISOString().split('T')[0];
-  }
+  };
+
   const handleRowsPerPageChange = (e) => {
     setStudentsPerPage(Number(e.target.value));
     setCurrentPage(1);
   };
-   async function unassign (id) {
+
+  async function unassign(id) {
     try {
       await del(`usercourseenrollment/${id}`);
       fetchStudents();
@@ -238,6 +284,7 @@ function Students() {
       console.error("Error Unassigning student:", error);
     }
   }
+
   return (
     <DashboardContent pageTitle="Course Students">
       <div>
@@ -264,7 +311,7 @@ function Students() {
           </Col>
         </Row>
         <Row>
-        <Col md={{span:1, offset:11}} className="form-group mb-4">
+          <Col md={{span:1, offset:11}} className="form-group mb-4">
             <Form.Label>Rows</Form.Label>
             <Form.Control as="select" value={studentsPerPage} onChange={handleRowsPerPageChange}>
               <option value={5}>5</option>
@@ -280,71 +327,70 @@ function Students() {
           style={{ maxWidth: "100%", overflowX: "auto" }}
         >
           <Table className="table display data-table table-responsive-sm table-sm" striped hover responsive>
-          <thead>
-  <tr>
-    <th onClick={() => handleSort('course.course_title')}>
-      Course {sortColumn === 'course.course_title' && (sortDirection === 'asc' ? '▲' : '▼')}
-    </th>
-    <th onClick={() => handleSort('course.updatedBy.firstname')}>
-      Instructor {sortColumn === 'course.updatedBy.firstname' && (sortDirection === 'asc' ? '▲' : '▼')}
-    </th>
-    <th onClick={() => handleSort('user.firstname')}>
-      Name {sortColumn === 'user.firstname' && (sortDirection === 'asc' ? '▲' : '▼')}
-    </th>
-    <th onClick={() => handleSort('user.email')}>
-      E-mail {sortColumn === 'user.email' && (sortDirection === 'asc' ? '▲' : '▼')}
-    </th>
-    <th onClick={() => handleSort('user.phoneNumber')}>
-      Phone {sortColumn === 'user.phoneNumber' && (sortDirection === 'asc' ? '▲' : '▼')}
-    </th>
-    <th onClick={() => handleSort('createdAt')}>
-      Assigned On {sortColumn === 'createdAt' && (sortDirection === 'asc' ? '▲' : '▼')}
-    </th>
-    <th onClick={() => handleSort('courseCalendarTimeSlots')}>
-      Mode {sortColumn === 'courseCalendarTimeSlots' && (sortDirection === 'asc' ? '▲' : '▼')}
-    </th>
-    <th>Actions</th>
-  </tr>
-</thead>
+            <thead>
+              <tr>
+                <th onClick={() => handleSort('course.course_title')}>
+                  Course {sortColumn === 'course.course_title' && (sortDirection === 'asc' ? '▲' : '▼')}
+                </th>
+                <th onClick={() => handleSort('course.updatedBy.firstname')}>
+                  Instructor {sortColumn === 'course.updatedBy.firstname' && (sortDirection === 'asc' ? '▲' : '▼')}
+                </th>
+                <th onClick={() => handleSort('user.firstname')}>
+                  Name {sortColumn === 'user.firstname' && (sortDirection === 'asc' ? '▲' : '▼')}
+                </th>
+                <th onClick={() => handleSort('user.email')}>
+                  E-mail {sortColumn === 'user.email' && (sortDirection === 'asc' ? '▲' : '▼')}
+                </th>
+                <th onClick={() => handleSort('user.phoneNumber')}>
+                  Phone {sortColumn === 'user.phoneNumber' && (sortDirection === 'asc' ? '▲' : '▼')}
+                </th>
+                <th onClick={() => handleSort('createdAt')}>
+                  Assigned On {sortColumn === 'createdAt' && (sortDirection === 'asc' ? '▲' : '▼')}
+                </th>
+                <th onClick={() => handleSort('courseCalendarTimeSlots')}>
+                  Mode {sortColumn === 'courseCalendarTimeSlots' && (sortDirection === 'asc' ? '▲' : '▼')}
+                </th>
+                <th onClick={() => handleSort('status')} style={{ cursor: 'pointer' }}>
+                  Status {sortColumn === 'status' && (sortDirection === 'asc' ? '▲' : '▼')}
+                </th>
+                <th>Actions</th>
+              </tr>
+            </thead>
 
             <tbody id="requestedStudents">
               {currentEmps.map((emp, index) => (
                 <tr key={index}>
                   <td>{emp?.course?.course_title || "-"}</td>
                   <td>
-                  <td>
-    {emp?.course?.updatedBy ? (
-        <>
-            {`${emp?.course?.updatedBy?.firstname || ''} ${emp?.course?.updatedBy?.lastname || ''}`}
-            {emp?.course?.updatedBy?.email ? ` (${emp?.course?.updatedBy?.email})` : ""}
-        </>
-    ) : emp?.course?.createdBy ? (
-        <>
-            {`${emp?.course?.createdBy?.firstname || ''} ${emp?.course?.createdBy?.lastname || ''}`}
-            {emp?.course?.createdBy?.email ? ` (${emp?.course?.createdBy?.email})` : ""}
-        </>
-    ) : (
-        "-"
-    )}
-</td>
+                    {emp?.course?.updatedBy ? (
+                      <>
+                        {`${emp?.course?.updatedBy?.firstname || ''} ${emp?.course?.updatedBy?.lastname || ''}`}
+                        {emp?.course?.updatedBy?.email ? ` (${emp?.course?.updatedBy?.email})` : ""}
+                      </>
+                    ) : emp?.course?.createdBy ? (
+                      <>
+                        {`${emp?.course?.createdBy?.firstname || ''} ${emp?.course?.createdBy?.lastname || ''}`}
+                        {emp?.course?.createdBy?.email ? ` (${emp?.course?.createdBy?.email})` : ""}
+                      </>
+                    ) : (
+                      "-"
+                    )}
                   </td>
-                  {/* <td>{emp?.user?.username || emp?.username} ({emp?.courseCalendarTimeSlots === null ? "Online" : "Offline"})</td> */}
                   <td>{emp?.user?.firstname || emp?.firstname} {emp?.user?.lastname || emp?.lastname}</td>
                   <td>{emp?.user?.email || emp?.email}</td>
                   <td>{emp?.user?.phoneNumber || emp?.phoneNumber}</td>
                   <td>{renderDate(emp?.createdAt)}</td>
                   <td>{emp?.courseCalendarTimeSlots === null ? "Online" : "Offline"}</td>
-                  <td><Button className="secondary-btn" onClick={()=>unassign(emp?.id)}>Unassign</Button></td>
-                  {/* <td>
-                  <i
-                    onClick={() =>
-                      (window.location = "/coursecohort?id=" + (emp?.user ? emp?.user.id : emp?.id))
-                    }
-                    className="fa-solid fa-users-rectangle"
-                    style={{ paddingRight: "10px" }}
-                  ></i>
-
-                  </td> */}
+                  <td>
+                    <span className={`badge ${getStatusForStudent(emp) === 'Completed' ? 'bg-success' : 'bg-warning'}`}>
+                      {getStatusForStudent(emp)}
+                    </span>
+                  </td>
+                  <td>
+                    <Button className="secondary-btn" onClick={() => unassign(emp?.id)}>
+                      Unassign
+                    </Button>
+                  </td>
                 </tr>
               ))}
             </tbody>

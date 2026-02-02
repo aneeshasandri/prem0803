@@ -11,62 +11,71 @@ function Chapters() {
     const [chaptersPerPage, setChaptersPerPage] = useState(5);
     const [searchQuery, setSearchQuery] = useState('');
     const authorid = localStorage.getItem("authorid");
-// Add these state variables at the top
-const [sortField, setSortField] = useState('');
-const [sortDirection, setSortDirection] = useState('asc');
+    const [sortField, setSortField] = useState('');
+    const [sortDirection, setSortDirection] = useState('asc');
 
-// Add this sorting function
-const handleSort = (field) => {
-  const newDirection = sortField === field && sortDirection === 'asc' ? 'desc' : 'asc';
-  setSortField(field);
-  setSortDirection(newDirection);
-  
-  const sortedChapters = [...filteredChapters].sort((a, b) => {
-    let valueA = field === 'courseModule' ? a.courseModule?.title : a[field];
-    let valueB = field === 'courseModule' ? b.courseModule?.title : b[field];
-    
-    valueA = valueA?.toLowerCase() || '';
-    valueB = valueB?.toLowerCase() || '';
+    const handleSort = (field) => {
+      const newDirection = sortField === field && sortDirection === 'asc' ? 'desc' : 'asc';
+      setSortField(field);
+      setSortDirection(newDirection);
+      
+      const sortedChapters = [...filteredChapters].sort((a, b) => {
+        let valueA = field === 'courseModule' ? a.courseModule?.title : a[field];
+        let valueB = field === 'courseModule' ? b.courseModule?.title : b[field];
+        
+        valueA = valueA?.toLowerCase() || '';
+        valueB = valueB?.toLowerCase() || '';
 
-    if (newDirection === 'asc') {
-      return valueA.localeCompare(valueB);
-    }
-    return valueB.localeCompare(valueA);
-  });
+        if (newDirection === 'asc') {
+          return valueA.localeCompare(valueB);
+        }
+        return valueB.localeCompare(valueA);
+      });
 
-  setFilteredChapters(sortedChapters);
-};
+      setFilteredChapters(sortedChapters);
+    };
 
     useEffect(() => {
-  
       fetchChapters();
     }, []);
   
     const fetchChapters = async () => {
       try {
-        const coursesResponse = await get('courses');
-        const authorizedCourseIds = coursesResponse.response
-          .filter(course => 
-            course.updatedBy?.id === authorid || 
-            (!course.updatedBy && course.createdBy?.id === authorid)
-          )
-          .map(course => course.id);
+        var role = localStorage.getItem("roletype");
+        role = role.toLowerCase();
+        var organizationid = localStorage.getItem("organizationid");
+        
+        // For teachers, get authorized course IDs
+        let authorizedCourseIds = [];
+        if (role === 'teacher') {
+          const coursesResponse = await get('courses');
+          authorizedCourseIds = coursesResponse.response
+            .filter(course => 
+              course.updatedBy?.id === authorid || 
+              (!course.updatedBy && course.createdBy?.id === authorid)
+            )
+            .map(course => course.id);
+        }
+        
         get('coursechapter')
           .then(response => {
+            var chapterdata = '';
             
-            var role = localStorage.getItem("roletype");
-            role = role.toLocaleLowerCase();
-          var organizationid = localStorage.getItem("organizationid");
-          var chapterdata ='';
-          if (role === 'superadmin') {
-            chapterdata = response.response.filter(chapter => role !== "employee" && role !== "organizationadmin" && !chapter.organization );
-          } else if (role === 'organizationadmin') {
-            chapterdata = response.response.filter(chapter => role !== 'superadmin' && chapter.organization === organizationid);
-          } else {
-            chapterdata = response.response.filter(chapter => role !== 'superadmin' && chapter.organization === organizationid
-              && authorizedCourseIds.includes(chapter?.courseModule?.course))
-          }
-          chapterdata.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            if (role === 'superadmin') {
+              chapterdata = response.response.filter(chapter => role !== "employee" && role !== "organizationadmin" && !chapter.organization);
+            } else if (role === 'organizationadmin') {
+              // OA can see all units in their organization
+              chapterdata = response.response.filter(chapter => role !== 'superadmin' && chapter.organization === organizationid);
+            } else if (role === 'teacher') {
+              // Teachers can only see units they created
+              chapterdata = response.response.filter(chapter => role !== 'superadmin' && chapter.organization === organizationid
+                && authorizedCourseIds.includes(chapter?.courseModule?.course));
+            } else {
+              // Students can see all units in their organization
+              chapterdata = response.response.filter(chapter => role !== 'superadmin' && chapter.organization === organizationid);
+            }
+            
+            chapterdata.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
             setChapters(chapterdata);
             setFilteredChapters(chapterdata);
@@ -95,6 +104,7 @@ const handleSort = (field) => {
     const indexOfLastChap = currentPage * chaptersPerPage;
     const indexOfFirstChap = indexOfLastChap - chaptersPerPage;
     const currentChaps = filteredChapters.slice(indexOfFirstChap, indexOfLastChap);
+
     async function handleDelete(Id) {
       try {
         await del(`coursechapter/${Id}`);
@@ -104,6 +114,7 @@ const handleSort = (field) => {
         console.error('Error deleting Units:', error);
       }
     }
+
     const getPageNumbers = () => {
       const totalPages = Math.ceil(filteredChapters.length / chaptersPerPage);
       const pageNumbers = [];
@@ -137,25 +148,33 @@ const handleSort = (field) => {
         setCurrentPage(currentPage + 1);
       }
     };
+
     const handleRowsPerPageChange = (e) => {
       setChaptersPerPage(Number(e.target.value));
       setCurrentPage(1);
     };
+
+    // Check user role to determine permissions
+    const role = localStorage.getItem("roletype");
+    const canEdit = role === 'superadmin' || role === 'organizationadmin' || role === 'teacher';
+    const canCreate = role === 'superadmin' || role === 'organizationadmin' || role === 'teacher';
+
   return (
     <DashboardContent pageTitle="Units">
-  <div>
-
-      {/* <Form onSubmit={handleSubmit} className="mg-b-20"> */}
-        <Row className="my-5 ">
+      <div>
+        <Row className="my-5">
           <Col md={4} className="form-group">
-            <Form.Control type="text" name="name" value={searchQuery} onChange={handleChange} placeholder="Search ..." className="form-control"  />
+            <Form.Control type="text" name="name" value={searchQuery} onChange={handleChange} placeholder="Search ..." className="form-control" />
           </Col>
           <Col md={{span:3, offset:5}}>
-          <Button type="button" onClick={()=>window.location='/createunit'} className="fw-btn-fill btn-gradient-yellow">Create Unit</Button>
+            {canCreate && (
+              <Button type="button" onClick={()=>window.location='/createunit'} className="fw-btn-fill btn-gradient-yellow">Create Unit</Button>
+            )}
           </Col>
         </Row>
+
         <Row>
-        <Col md={{span:1, offset:11}} className="form-group mb-4">
+          <Col md={{span:1, offset:11}} className="form-group mb-4">
             <Form.Label>Rows</Form.Label>
             <Form.Control as="select" value={chaptersPerPage} onChange={handleRowsPerPageChange}>
               <option value={5}>5</option>
@@ -166,7 +185,7 @@ const handleSort = (field) => {
             </Form.Control>
           </Col>
         </Row>
-      {/* </Form> */}
+
         <div className="table-responsive" style={{ maxWidth: '100%', overflowX: 'auto' }}>
           <Table className="table display data-table" striped hover responsive>
             <thead>
@@ -177,26 +196,31 @@ const handleSort = (field) => {
                 <th onClick={() => handleSort('courseModule')} style={{cursor: 'pointer'}}>
                   Module {sortField === 'courseModule' && (sortDirection === 'asc' ? '↑' : '↓')}
                 </th>
-                <th>Actions</th>
+                {canEdit && <th>Actions</th>}
               </tr>
             </thead>
 
             <tbody id="requestedChapters">
-
               {/* Render Chapters */}
               {currentChaps.map((Chap, index) => (
                 <tr key={index}>
-                   <td>{Chap.title}</td>
-                   <td>{Chap.courseModule && Chap.courseModule.title}</td>
-                  <td><i onClick={()=>window.location='/editunit?id='+ Chap.id} className='fa fa-edit' style={{ paddingRight: '10px' }}></i><i onClick={()=>handleDelete(Chap.id)} className="fa-regular fa-trash-can"></i></td>
+                  <td>{Chap.title}</td>
+                  <td>{Chap.courseModule && Chap.courseModule.title}</td>
+                  {canEdit && (
+                    <td>
+                      <i onClick={()=>window.location='/editunit?id='+ Chap.id} className='fa fa-edit' style={{ paddingRight: '10px', cursor: 'pointer' }}></i>
+                      <i onClick={()=>handleDelete(Chap.id)} className="fa-regular fa-trash-can" style={{ cursor: 'pointer' }}></i>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </Table>
         </div>
+
         {/* Pagination */}
         <nav className='d-flex justify-content-end my-5 align-items-center'>
-        <Button
+          <Button
             className={`btn plain-btn ${currentPage === 1 ? 'disabled' : ''}`}
             onClick={handlePrevious}
             disabled={currentPage === 1}

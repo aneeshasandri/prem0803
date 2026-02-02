@@ -136,7 +136,7 @@ function App() {
     }
   }, [currentYear]);
 
- // ✅ FIXED ORGANIZATION DETECTION IN APP.JS
+ 
 
 useEffect(() => {
   const initializeOrganization = async () => {
@@ -148,7 +148,7 @@ useEffect(() => {
       // Handle localhost - default to Ascend
       if (currentHostname.includes("localhost")) {
         localStorage.setItem("organizationid", "69590b1afc876749446924a5");  //sigmaai organization id
-        //localStorage.setItem("organizationid", "6666934c93cc381129ed8d75");
+         //localStorage.setItem("organizationid", "6666934c93cc381129ed8d75");
         await fetchOrganizationDetails();
         setIsLoading(false);
         return;

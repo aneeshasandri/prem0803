@@ -6,21 +6,22 @@ import RazorpayButton from "./RazorpayButton";
 import { toast, ToastContainer } from "react-toastify";
 
 function MyCourses() {
-    const [courses, setCourses] = useState([]); // Store enrolled courses
+    const [courses, setCourses] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
-    // const [showPaymentModal, setShowPaymentModal] = useState(false);
-    // const [selectedCourse, setSelectedCourse] = useState(null);
     const authorId = localStorage.getItem("authorid");
 
-    const [itemsPerPage, setItemsPerPage] = useState(5);  // Number of items to display per page
-    const [visibleCourses, setVisibleCourses] = useState([]); // For lazy loading enrolled courses
-    const [currentPage, setCurrentPage] = useState(1); // For enrolled courses
+    const [itemsPerPage, setItemsPerPage] = useState(5);
+    const [visibleCourses, setVisibleCourses] = useState([]);
+    const [currentPage, setCurrentPage] = useState(1);
 
-    const [searchTerm, setSearchTerm] = useState(""); // Search input state
-    const [statuses, setStatuses] = useState({}); // Store course statuses
-    const [loadingStatuses, setLoadingStatuses] = useState(true); // Track status loading
-    const [userDetails, setUserDetails] = useState(null);
+    const [searchTerm, setSearchTerm] = useState("");
     const [sortConfig, setSortConfig] = useState({ key: null, direction: null });
+    
+    const [statuses, setStatuses] = useState({});
+    const [loadingStatuses, setLoadingStatuses] = useState(true);
+    
+    const [userDetails, setUserDetails] = useState(null);
+
     const sortCourses = (courses, key, direction) => {
         return [...courses].sort((a, b) => {
             const valueA = key === 'instructor'
@@ -49,7 +50,7 @@ function MyCourses() {
         
     useEffect(() => {
         setIsLoading(true);
-        fetchCourses(); // Fetch courses initially
+        fetchCourses();
     }, []);
 
     const fetchCourses = async () => {
@@ -58,39 +59,75 @@ function MyCourses() {
             const organizationid = localStorage.getItem("organizationid");
 
             const allCourses = response.response.filter(admin =>
-                admin.organization && admin.organization?.id === organizationid && admin.user && admin.user.id === authorId 
-                && admin.course?.status === true 
-                && admin.courseCalendarTimeSlots === null
-                && admin.course?.type === "Course"
+                admin.organization && admin.organization?.id === organizationid && 
+                admin.user && admin.user.id === authorId && 
+                admin.course?.status === true && 
+                admin.courseCalendarTimeSlots === null &&
+                admin.course?.type === "Course"
             );
+            
             allCourses.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            
             setCourses(allCourses);
-            setVisibleCourses(allCourses.slice(0, itemsPerPage)); // Initial lazy loading for enrolled courses
+            setVisibleCourses(allCourses.slice(0, itemsPerPage));
 
             setIsLoading(false);
-            fetchStatuses(allCourses);
+            
+            fetchDetailedStatuses(allCourses);
         } catch (error) {
             console.error('Error fetching courses:', error);
             setIsLoading(false);
         }
     };
 
-    const fetchStatuses = async (allCourses) => {
+    const fetchDetailedStatuses = async (allCourses) => {
         try {
-            const response = await get('globalevents/user/'+ authorId + '?type=coursecompleted' );
-            const completedCourseIds = response.response.map(event => event.course);
+            const tabResponse = await get('globalevents/user/' + authorId + '?type=tabevent');
+            const lessonResponse = await get('globalevents/user/' + authorId + '?type=lessonevent');
+            const completedResponse = await get('globalevents/user/' + authorId + '?type=coursecompleted');
+
+            const tabEventsByCourse = tabResponse.response.reduce((acc, event) => {
+                const courseId = event.course;
+                if (!acc[courseId] || new Date(event.createdAt) > new Date(acc[courseId].createdAt)) {
+                    acc[courseId] = event;
+                }
+                return acc;
+            }, {});
+
+            const lessonEventsByCourse = lessonResponse.response.reduce((acc, event) => {
+                const courseId = event.course;
+                if (!acc[courseId] || new Date(event.createdAt) > new Date(acc[courseId].createdAt)) {
+                    acc[courseId] = event;
+                }
+                return acc;
+            }, {});
+
+            const completedEventsByCourse = completedResponse.response.reduce((acc, event) => {
+                const courseId = event.course;
+                acc[courseId] = event;
+                return acc;
+            }, {});
 
             const newStatuses = {};
             allCourses.forEach(course => {
-                newStatuses[course?.course?.id] = completedCourseIds.includes(course?.course?.id) 
-                    ? "Completed" 
-                    : "In Progress";
+                const courseId = course?.course?.id;
+                
+                if (completedEventsByCourse[courseId]) {
+                    newStatuses[courseId] = "Course Completed";
+                } else if (lessonEventsByCourse[courseId]) {
+                    newStatuses[courseId] = lessonEventsByCourse[courseId].name;
+                } else if (tabEventsByCourse[courseId]) {
+                    newStatuses[courseId] = tabEventsByCourse[courseId].name;
+                } else {
+                    newStatuses[courseId] = "Not Started";
+                }
             });
-            setStatuses(newStatuses); // Update statuses state
+
+            setStatuses(newStatuses);
         } catch (error) {
             console.error('Error fetching course statuses:', error);
         } finally {
-            setLoadingStatuses(false); // Stop loading spinner for statuses
+            setLoadingStatuses(false);
         }
     };
 
@@ -108,12 +145,11 @@ function MyCourses() {
         });
     };
     
-
     const handleRowsPerPageChange = (e) => {
         const rows = Number(e.target.value);
         setItemsPerPage(rows);
-        setCurrentPage(1); // Reset to first page
-        setVisibleCourses(courses.slice(0, rows)); // Display new set of courses based on items per page
+        setCurrentPage(1);
+        setVisibleCourses(courses.slice(0, rows));
     };
 
     const paginateCourses = (page) => {
@@ -122,13 +158,13 @@ function MyCourses() {
         setVisibleCourses(selectedCourses);
         setCurrentPage(page);
     };
+
     const filteredAndSortedCourses = sortConfig.key
-    ? sortCourses(filterCourses(visibleCourses), sortConfig.key, sortConfig.direction)
-    : filterCourses(visibleCourses);
+        ? sortCourses(filterCourses(visibleCourses), sortConfig.key, sortConfig.direction)
+        : filterCourses(visibleCourses);
 
-    const totalPages = Math.ceil(courses.length / itemsPerPage); // Calculate total pages
+    const totalPages = Math.ceil(courses.length / itemsPerPage);
 
-    // Function to get an array of page numbers
     const getPageNumbers = () => {
         const pages = [];
         if (totalPages <= 5) {
@@ -192,46 +228,65 @@ function MyCourses() {
                         </Col>
                     </Row>
 
-                    {/* Enrolled Courses Table */}
                     <Table className="table display data-table" striped hover responsive>
-                    <thead>
-    <tr>
-        <th>Thumbnail</th>
-        <th onClick={() => handleSort('course_title')} style={{ cursor: 'pointer' }}>
-            Title {sortConfig.key === 'course_title' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
-        </th>
-        <th>
-            Status 
-        </th>
-        <th onClick={() => handleSort('instructor')} style={{ cursor: 'pointer' }}>
-            Instructor {sortConfig.key === 'instructor' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
-        </th>
-        <th>Actions</th>
-    </tr>
-</thead>
-
+                        <thead>
+                            <tr>
+                                <th>Thumbnail</th>
+                                <th onClick={() => handleSort('course_title')} style={{ cursor: 'pointer' }}>
+                                    Title {sortConfig.key === 'course_title' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
+                                </th>
+                                <th>
+                                    Status
+                                </th>
+                                <th onClick={() => handleSort('instructor')} style={{ cursor: 'pointer' }}>
+                                    Instructor {sortConfig.key === 'instructor' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
+                                </th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
                         <tbody>
-                        {filteredAndSortedCourses.map((course, index) => (
-    <tr key={index}>
-        <td onClick={() => window.location.href=`/lms?id=${course?.course?.id}`} style={{ cursor: "pointer" }}>
-            <img src={course?.course?.thumbnail} alt={course?.course?.course_title} style={{ width: "100px" }} />
-        </td>
-        <td onClick={() => window.location.href=`/lms?id=${course?.course?.id}`} style={{ cursor: "pointer" }}>
-            {course?.course?.course_title}
-        </td>
-        <td>{statuses[course?.course?.id] || 'Loading...'}</td>
-        <td>
-            {course?.course?.updatedBy?.firstname || course?.course?.createdBy?.firstname} {course?.course?.updatedBy?.lastname || course?.course?.createdBy?.lastname}
-        </td>
+                            {filteredAndSortedCourses.map((course, index) => (
+                                <tr key={index}>
+                                    <td 
+                                        onClick={() => window.location.href=`/lms?id=${course?.course?.id}`} 
+                                        style={{ cursor: "pointer", fontWeight: "bold" }}
+                                    >
+                                        <img 
+                                            src={course?.course?.thumbnail} 
+                                            alt={course?.course?.course_title} 
+                                            style={{ width: "100px" }} 
+                                        />
+                                    </td>
+                                    
+                                    <td 
+                                        onClick={() => window.location.href=`/lms?id=${course?.course?.id}`} 
+                                        style={{ cursor: "pointer", fontWeight: "bold"}}
+                                    >
+                                        {course?.course?.course_title}
+                                    </td>
+                                    
+                                    <td>
+                                        {loadingStatuses ? 'Loading...' : (statuses[course?.course?.id] || 'Not Started')}
+                                    </td>
+                                    
+                                    <td>
+                                        {course?.course?.updatedBy?.firstname || course?.course?.createdBy?.firstname}{' '}
+                                        {course?.course?.updatedBy?.lastname || course?.course?.createdBy?.lastname}
+                                    </td>
 
-        <td><Button className="secondary-btn" onClick={() => { window.location.href='/uploaddocuments' }}>Upload Document</Button></td>
-    </tr>
-))}
-
+                                    <td>
+                                        <Button 
+                                            className="secondary-btn" 
+                                            onClick={() => { window.location.href='/uploaddocuments' }}
+                                        >
+                                            Upload Document
+                                        </Button>
+                                    </td>
+                                </tr>
+                            ))}
                         </tbody>
                     </Table>
 
-                    {/* Pagination Controls */}
                     <nav className='d-flex justify-content-end my-5 align-items-center'>
                         <Button
                             className={`btn plain-btn ${currentPage === 1 ? 'disabled' : ''}`}
@@ -240,6 +295,7 @@ function MyCourses() {
                         >
                             Previous
                         </Button>
+                        
                         <ul className="pagination">
                             {getPageNumbers().map((pageNumber, index) => (
                                 <li
@@ -249,11 +305,17 @@ function MyCourses() {
                                     {pageNumber === '...' ? (
                                         <span className="page-link">...</span>
                                     ) : (
-                                        <button onClick={() => paginateCourses(pageNumber)} className="page-link">{pageNumber}</button>
+                                        <button 
+                                            onClick={() => paginateCourses(pageNumber)} 
+                                            className="page-link"
+                                        >
+                                            {pageNumber}
+                                        </button>
                                     )}
                                 </li>
                             ))}
                         </ul>
+                        
                         <Button
                             className={`btn plain-btn ${currentPage === totalPages ? 'disabled' : ''}`}
                             onClick={() => paginateCourses(currentPage + 1)}

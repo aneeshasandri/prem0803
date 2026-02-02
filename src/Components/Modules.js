@@ -16,7 +16,6 @@ function Modules() {
     
 
     useEffect(() => {
-  
       fetchModules();
     }, []);
   
@@ -26,17 +25,24 @@ function Modules() {
           .then(response => {
             
             var role = localStorage.getItem("roletype");
-          var organizationid = localStorage.getItem("organizationid");
-          var moduledata ='';
-          if (role === 'superadmin') {
-            moduledata = response.response.filter(module => role !== "employee" && role !== "organizationadmin" && !module.organization );
-          } else if (role === 'organizationadmin') {
-            moduledata = response.response.filter(module => role !== 'superadmin' && module.organization === organizationid);
-          } else {
-            moduledata = response.response.filter(module => role !== 'superadmin' && module.organization === organizationid 
-              && (module?.course?.updatedBy === authorid || (!module?.course?.updatedBy && module?.course?.createdBy === authorid)));
-          }
-          moduledata.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            var organizationid = localStorage.getItem("organizationid");
+            var moduledata = '';
+            
+            if (role === 'superadmin') {
+              moduledata = response.response.filter(module => role !== "employee" && role !== "organizationadmin" && !module.organization);
+            } else if (role === 'organizationadmin') {
+              // OA can see all modules in their organization
+              moduledata = response.response.filter(module => role !== 'superadmin' && module.organization === organizationid);
+            } else if (role === 'teacher') {
+              // Teachers can only see modules they created
+              moduledata = response.response.filter(module => role !== 'superadmin' && module.organization === organizationid 
+                && (module?.course?.updatedBy === authorid || (!module?.course?.updatedBy && module?.course?.createdBy === authorid)));
+            } else {
+              // Students can see all modules in their organization
+              moduledata = response.response.filter(module => role !== 'superadmin' && module.organization === organizationid);
+            }
+            
+            moduledata.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
             setModules(moduledata);
             setFilteredModules(moduledata);
           })
@@ -51,6 +57,7 @@ function Modules() {
       setSearchQuery(e.target.value);
       filterModules(e.target.value);
     };
+
     const handleSort = (field) => {
       const newDirection = sortField === field && sortDirection === 'asc' ? 'desc' : 'asc';
       setSortField(field);
@@ -71,9 +78,10 @@ function Modules() {
     
       setFilteredModules(sortedModules);
     };
+
     const filterModules = (query) => {
       const filteredMods = modules.filter(Mod =>
-        Mod.title.toLowerCase().includes(query.toLowerCase())  ||
+        Mod.title.toLowerCase().includes(query.toLowerCase()) ||
         Mod.course.course_title.toLowerCase().includes(query.toLowerCase()) 
       );
       setFilteredModules(filteredMods);
@@ -83,6 +91,7 @@ function Modules() {
     const indexOfLastMod = currentPage * modulesPerPage;
     const indexOfFirstMod = indexOfLastMod - modulesPerPage;
     const currentMods = filteredModules.slice(indexOfFirstMod, indexOfLastMod);
+
     async function handleDelete(Id) {
       try {
         await del(`coursemodule/${Id}`);
@@ -92,6 +101,7 @@ function Modules() {
         console.error('Error deleting Modules:', error);
       }
     }
+
     const getPageNumbers = () => {
       const totalPages = Math.ceil(filteredModules.length / modulesPerPage);
       const pageNumbers = [];
@@ -125,38 +135,40 @@ function Modules() {
         setCurrentPage(currentPage + 1);
       }
     };
+
     const handleRowsPerPageChange = (e) => {
       setModulesPerPage(Number(e.target.value));
       setCurrentPage(1);
     };
+
+    // Check user role to determine permissions
+    const role = localStorage.getItem("roletype");
+    const canEdit = role === 'superadmin' || role === 'organizationadmin' || role === 'teacher';
+    const canCreate = role === 'superadmin' || role === 'organizationadmin' || role === 'teacher';
+
   return (
     <DashboardContent pageTitle="Modules">
-  <div>
-        {/* <Row className='text-right my-5'>
-          <Col md={{span:3, offset:9}}>
-          <Button type="button" onClick={()=>window.location='/createIndustry'} className="fw-btn-fill btn-gradient-yellow">Create Category</Button>
-          </Col>
-        </Row> */}
-
-      {/* <Form onSubmit={handleSubmit} className="mg-b-20"> */}
+      <div>
         <Row className="d-flex align-items-center">
           <Col md={4} className="form-group my-4">
-            <Form.Control type="text" name="name" value={searchQuery} onChange={handleChange} placeholder="Search ..." className="form-control"  />
+            <Form.Control type="text" name="name" value={searchQuery} onChange={handleChange} placeholder="Search ..." className="form-control" />
           </Col>
           <Col md={4} className="form-group"></Col>
           <Col md={{ span: 3, offset: 1 }}>
-            <Button
-              type="button"
-              onClick={() => (window.location = "/createmodule")}
-              className="fw-btn-fill btn-gradient-yellow"
-            >
-              Create Module
-            </Button>
-            </Col>
+            {canCreate && (
+              <Button
+                type="button"
+                onClick={() => (window.location = "/createmodule")}
+                className="fw-btn-fill btn-gradient-yellow"
+              >
+                Create Module
+              </Button>
+            )}
+          </Col>
         </Row>
-      {/* </Form> */}
-      <Row>
-        <Col md={{span:1, offset:11}} className="form-group mb-4">
+
+        <Row>
+          <Col md={{span:1, offset:11}} className="form-group mb-4">
             <Form.Label>Rows</Form.Label>
             <Form.Control as="select" value={modulesPerPage} onChange={handleRowsPerPageChange}>
               <option value={5}>5</option>
@@ -167,36 +179,42 @@ function Modules() {
             </Form.Control>
           </Col>
         </Row>
+
         <div className="table-responsive" style={{ maxWidth: '100%', overflowX: 'auto' }}>
           <Table className="table display data-table" striped hover responsive>
-          <thead>
-            <tr>
-              <th onClick={() => handleSort('title')} style={{cursor: 'pointer'}}>
-                Module {sortField === 'title' && (sortDirection === 'asc' ? '↑' : '↓')}
-              </th>
-              <th onClick={() => handleSort('course')} style={{cursor: 'pointer'}}>
-                Course {sortField === 'course' && (sortDirection === 'asc' ? '↑' : '↓')}
-              </th>
-              <th>Actions</th>
-            </tr>
-          </thead>
+            <thead>
+              <tr>
+                <th onClick={() => handleSort('title')} style={{cursor: 'pointer'}}>
+                  Module {sortField === 'title' && (sortDirection === 'asc' ? '↑' : '↓')}
+                </th>
+                <th onClick={() => handleSort('course')} style={{cursor: 'pointer'}}>
+                  Course {sortField === 'course' && (sortDirection === 'asc' ? '↑' : '↓')}
+                </th>
+                {canEdit && <th>Actions</th>}
+              </tr>
+            </thead>
 
             <tbody id="requestedModules">
-
               {/* Render Modules */}
               {currentMods.map((Mod, index) => (
                 <tr key={index}>
-                   <td>{Mod.title}</td>
-                   <td>{Mod.course && Mod.course.course_title}</td>
-                  <td><i onClick={()=>window.location='/editmodule?id='+ Mod.id} className='fa fa-edit' style={{ paddingRight: '10px' }}></i><i onClick={()=>handleDelete(Mod.id)} className="fa-regular fa-trash-can"></i></td>
+                  <td>{Mod.title}</td>
+                  <td>{Mod.course && Mod.course.course_title}</td>
+                  {canEdit && (
+                    <td>
+                      <i onClick={()=>window.location='/editmodule?id='+ Mod.id} className='fa fa-edit' style={{ paddingRight: '10px', cursor: 'pointer' }}></i>
+                      <i onClick={()=>handleDelete(Mod.id)} className="fa-regular fa-trash-can" style={{ cursor: 'pointer' }}></i>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </Table>
         </div>
+
         {/* Pagination */}
         <nav className='d-flex justify-content-end my-5 align-items-center'>
-        <Button
+          <Button
             className={`btn plain-btn ${currentPage === 1 ? 'disabled' : ''}`}
             onClick={handlePrevious}
             disabled={currentPage === 1}

@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState } from 'react';
 import Calendar from 'react-calendar';
 import 'react-calendar/dist/Calendar.css';
@@ -28,19 +29,8 @@ const CourseCalendar = () => {
       const organizationid = localStorage.getItem("organizationid");
       const authorid = localStorage.getItem("authorid");
 
-      // Show all courses for both organization admin and teachers
-      // Only filter by organization
-      formattedEvents = response.response
-        .filter(item => (item.organization && item.organization?.id === organizationid) || !item.organization)
-        .map(item => {
-          // Check if user can edit this course
-          const isOrgAdmin = role === 'organizationadmin';
-          const isCreator = item.created_user === authorid;
-          const isCreatedBy = item.createdBy?.id === authorid || item.createdBy === authorid;
-          const isUpdatedBy = item.updatedBy?.id === authorid || item.updatedBy === authorid;
-          
-          const canEdit = isOrgAdmin || isCreator || isCreatedBy || isUpdatedBy;
-          
+      if (role === 'superadmin') {
+        formattedEvents = response.response.map(item => {
           return {
             id: item._id,
             title: `${item.course.course_title}`,
@@ -48,15 +38,69 @@ const CourseCalendar = () => {
             end: new Date(item.end_date),
             price: item.price,
             isPast: new Date(item.end_date) < new Date(),
-            canEdit: canEdit,
+            canEdit: true,
             slots: item.slots.map(slot => ({
               startTime: slot.startTime, 
               endTime: slot.endTime,     
             }))
           };
         });
+      } else if (role === 'organizationadmin') {
+        formattedEvents = response.response
+          .filter(item => {
+            const belongsToOrg = item.organization && item.organization?.id === organizationid;
+            const noOrganization = !item.organization;
+            return belongsToOrg || noOrganization;
+          })
+          .map(item => {
+            const canEdit = !item.organization || (item.organization?.id === organizationid);
+            
+            return {
+              id: item._id,
+              title: `${item.course.course_title}`,
+              start: new Date(item.start_date),
+              end: new Date(item.end_date),
+              price: item.price,
+              isPast: new Date(item.end_date) < new Date(),
+              canEdit: canEdit,
+              slots: item.slots.map(slot => ({
+                startTime: slot.startTime, 
+                endTime: slot.endTime,     
+              }))
+            };
+          });
+      } else {
+        formattedEvents = response.response
+          .filter(item => {
+            const belongsToOrg = item.organization && item.organization?.id === organizationid;
+            const assignedToMe = !item.organization && 
+              item.course.updatedBy?.id === authorid;
+            
+            return belongsToOrg || assignedToMe;
+          })
+          .map(item => {
+            const isCreator = item.created_user === authorid;
+            const isCreatedBy = item.createdBy?.id === authorid || item.createdBy === authorid;
+            const isUpdatedBy = item.updatedBy?.id === authorid || item.updatedBy === authorid;
+            
+            const canEdit = isCreator || isCreatedBy || isUpdatedBy;
+            
+            return {
+              id: item._id,
+              title: `${item.course.course_title}`,
+              start: new Date(item.start_date),
+              end: new Date(item.end_date),
+              price: item.price,
+              isPast: new Date(item.end_date) < new Date(),
+              canEdit: canEdit,
+              slots: item.slots.map(slot => ({
+                startTime: slot.startTime, 
+                endTime: slot.endTime,     
+              }))
+            };
+          });
+      }
       
-      // Sort events by start date (most recent first)
       formattedEvents.sort((a, b) => b.start - a.start);
       
       setEvents(formattedEvents);
@@ -164,20 +208,34 @@ const CourseCalendar = () => {
 
       let options = [];
 
-      if (role === 'organizationadmin') {   
+      if (role === 'superadmin') {
         options = response.response
-          .filter(course => (course.organization === organizationid && course?.status === true))
+          .filter(course => course?.status === true)
+          .map(course => ({
+            value: course.id,
+            label: course.course_title
+          }));
+      } else if (role === 'organizationadmin') {   
+        options = response.response
+          .filter(course => {
+            const belongsToOrg = course.organization === organizationid && course?.status === true;
+            const noOrganization = !course.organization && course?.status === true;
+            return belongsToOrg || noOrganization;
+          })
           .map(course => ({
             value: course.id,
             label: course.course_title
           }));
       } else {
-        // For teachers, show only their own courses for adding to calendar
         options = response.response
-          .filter(course => 
-            (course.updatedBy?.id === authorid || (!course.updatedBy && course.createdBy?.id === authorid)) && 
-            ((course.organization === organizationid && course?.status === true))
-          )
+          .filter(course => {
+            const belongsToOrg = course.organization === organizationid && course?.status === true;
+            const assignedToMe = !course.organization && 
+              course?.status === true && 
+              (course.updatedBy?.id === authorid || (!course.updatedBy && course.createdBy?.id === authorid));
+            
+            return belongsToOrg || assignedToMe;
+          })
           .map(course => ({
             value: course.id,
             label: course.course_title
@@ -223,12 +281,16 @@ const CourseCalendar = () => {
     try {
       const organizationid = localStorage.getItem("organizationid");
       const authorid = localStorage.getItem("authorid");
+      const role = localStorage.getItem("roletype")?.toLowerCase();
       
       const submitData = {
         ...courseData,
-        organization: organizationid,
         created_user: authorid
       };
+      
+      if (role !== 'superadmin') {
+        submitData.organization = organizationid;
+      }
       
       const calendarResponse = await post('coursecalendar', submitData);
       const course_calendar = calendarResponse.response.courseCalendar._id; 

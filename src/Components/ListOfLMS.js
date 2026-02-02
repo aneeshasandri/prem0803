@@ -1,8 +1,9 @@
+
 import React, { useState, useEffect } from 'react';
 import DashboardContent from "./DashboardContent";
 import "bootstrap/dist/css/bootstrap.min.css";
 import { Button, Col, Form, Row, Table } from 'react-bootstrap';
-import { get,del } from './rest'
+import { get, del } from './rest'
 
 
 function ListOfLMS() {
@@ -35,16 +36,21 @@ function ListOfLMS() {
                     // Filter data for superadmin
                     lmsdata = response.response.filter(lms => lms.lms_cluster !== null && lms.lms_cluster.name === 'superadmin');
                 } else if (role === 'organizationadmin') {
-                  lmsdata = response.response.filter(lms => {
-                    return lms.organization && lms.organization === organizationid 
-                    ;
-                  });
-                } else{
-                  debugger
-                  lmsdata = response.response.filter(lms => {
-                    return lms.organization && lms.organization === organizationid &&
-                    (lms?.course?.updatedBy === authorid || (!lms?.course?.updatedBy && lms?.course?.createdBy === authorid));
-                  });
+                    // OA can see all lessons in their organization
+                    lmsdata = response.response.filter(lms => {
+                        return lms.organization && lms.organization === organizationid;
+                    });
+                } else if (role === 'teacher') {
+                    // Teachers can only see lessons they created
+                    lmsdata = response.response.filter(lms => {
+                        return lms.organization && lms.organization === organizationid &&
+                        (lms?.course?.updatedBy === authorid || (!lms?.course?.updatedBy && lms?.course?.createdBy === authorid));
+                    });
+                } else {
+                    // Students can see all lessons in their organization
+                    lmsdata = response.response.filter(lms => {
+                        return lms.organization && lms.organization === organizationid;
+                    });
                 }       
                 lmsdata.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));         
                 setOrganizations(lmsdata);
@@ -54,34 +60,37 @@ function ListOfLMS() {
     } catch (error) {
         console.error('Error fetching Lesson:', error);
     }
-};
-const sortData = (key) => {
-  let direction = 'ascending';
-  if (sortConfig.key === key && sortConfig.direction === 'ascending') {
-    direction = 'descending';
-  }
-  
-  const sortedData = [...filteredOrganizations].sort((a, b) => {
-    // Handle nested objects
-    const aValue = key.includes('.') ? 
-      key.split('.').reduce((obj, i) => obj?.[i], a) : 
-      a[key];
-    const bValue = key.includes('.') ? 
-      key.split('.').reduce((obj, i) => obj?.[i], b) : 
-      b[key];
+  };
 
-    if (aValue < bValue) return direction === 'ascending' ? -1 : 1;
-    if (aValue > bValue) return direction === 'ascending' ? 1 : -1;
-    return 0;
-  });
+  const sortData = (key) => {
+    let direction = 'ascending';
+    if (sortConfig.key === key && sortConfig.direction === 'ascending') {
+      direction = 'descending';
+    }
+    
+    const sortedData = [...filteredOrganizations].sort((a, b) => {
+      // Handle nested objects
+      const aValue = key.includes('.') ? 
+        key.split('.').reduce((obj, i) => obj?.[i], a) : 
+        a[key];
+      const bValue = key.includes('.') ? 
+        key.split('.').reduce((obj, i) => obj?.[i], b) : 
+        b[key];
 
-  setFilteredOrganizations(sortedData);
-  setSortConfig({ key, direction });
-};
-const handleRowsPerPageChange = (e) => {
-  setOrganizationsPerPage(Number(e.target.value));
-  setCurrentPage(1);
-};
+      if (aValue < bValue) return direction === 'ascending' ? -1 : 1;
+      if (aValue > bValue) return direction === 'ascending' ? 1 : -1;
+      return 0;
+    });
+
+    setFilteredOrganizations(sortedData);
+    setSortConfig({ key, direction });
+  };
+
+  const handleRowsPerPageChange = (e) => {
+    setOrganizationsPerPage(Number(e.target.value));
+    setCurrentPage(1);
+  };
+
   async function handleDelete(orgId) {
     try {
       await del(`lms/${orgId}`);
@@ -117,7 +126,7 @@ const handleRowsPerPageChange = (e) => {
 
     setFilteredOrganizations(filteredOrgs);
     setCurrentPage(1);
-};
+  };
 
   const indexOfLastOrg = currentPage * organizationsPerPage;
   const indexOfFirstOrg = indexOfLastOrg - organizationsPerPage;
@@ -157,15 +166,22 @@ const handleRowsPerPageChange = (e) => {
     }
   };
 
+  // Check user role to determine permissions
+  const role = localStorage.getItem("roletype");
+  const canEdit = role === 'superadmin' || role === 'organizationadmin' || role === 'teacher';
+  const canCreate = role === 'superadmin' || role === 'organizationadmin' || role === 'teacher';
+
   return (
     <DashboardContent pageTitle="List of Lesson">
       <div>
         <Row className='text-right my-4 d-flex align-items-center'>
-        <Col md={4} className="form-group">
+          <Col md={4} className="form-group">
             <Form.Control type="text" name="name" value={searchQuery} placeholder="Search ..." className="form-control" onChange={handleChange} />
           </Col>
           <Col md={{span:3, offset:5}}>
-          <Button type="button" onClick={()=>window.location='/createlesson'} className="fw-btn-fill btn-gradient-yellow">Create Lesson</Button>
+            {canCreate && (
+              <Button type="button" onClick={()=>window.location='/createlesson'} className="fw-btn-fill btn-gradient-yellow">Create Lesson</Button>
+            )}
           </Col>
         </Row>
         <Row>
@@ -181,58 +197,49 @@ const handleRowsPerPageChange = (e) => {
           </Col>
         </Row>
 
-      {/* <Form onSubmit={handleSubmit} className="mg-b-20"> */}
         <Row className=" ">
-          
-          {/* <div className="col-4-xxxl col-xl-4 col-lg-3 col-12 form-group">
-            <Form.Control type="text" name="area" value={formData.area} onChange={handleChange} placeholder="SearchArea ..." className="form-control" onChange={handleChange} />
-          </div>
-          <div className="col-4-xxxl col-xl-3 col-lg-3 col-12 form-group">
-            <Form.Control type="text" name="username" value={formData.username} onChange={handleChange} placeholder="SearchUsername ..." className="form-control" onChange={handleChange} />
-          </div> */}
-          {/* <div className="col-1-xxxl col-xl-2 col-lg-3 col-12 form-group">
-            <button type="submit" className="fw-btn-fill btn-gradient-yellow">SEARCH</button>
-          </div> */}
+          {/* Additional filters can be added here if needed */}
         </Row>
-      {/* </Form> */}
       
         <div className="table-responsive" style={{ maxWidth: '100%', overflowX: 'auto' }}>
           <Table className="table display data-table" striped hover responsive>
-          <thead>
-  <tr>
-    <th onClick={() => sortData('category.industry')}>
-      Category {sortConfig.key === 'category.industry' && (sortConfig.direction === 'ascending' ? '↑' : '↓')}
-    </th>
-    <th onClick={() => sortData('course.course_title')}>
-      Course {sortConfig.key === 'course.course_title' && (sortConfig.direction === 'ascending' ? '↑' : '↓')}
-    </th>
-    <th onClick={() => sortData('courseModule.title')}>
-      Module {sortConfig.key === 'courseModule.title' && (sortConfig.direction === 'ascending' ? '↑' : '↓')}
-    </th>
-    <th onClick={() => sortData('courseChapter.title')}>
-      Unit {sortConfig.key === 'courseChapter.title' && (sortConfig.direction === 'ascending' ? '↑' : '↓')}
-    </th>
-    <th onClick={() => sortData('lesson_title')}>
-      Title {sortConfig.key === 'lesson_title' && (sortConfig.direction === 'ascending' ? '↑' : '↓')}
-    </th>
-    <th>Actions</th>
-  </tr>
-</thead>
+            <thead>
+              <tr>
+                <th onClick={() => sortData('category.industry')}>
+                  Category {sortConfig.key === 'category.industry' && (sortConfig.direction === 'ascending' ? '↑' : '↓')}
+                </th>
+                <th onClick={() => sortData('course.course_title')}>
+                  Course {sortConfig.key === 'course.course_title' && (sortConfig.direction === 'ascending' ? '↑' : '↓')}
+                </th>
+                <th onClick={() => sortData('courseModule.title')}>
+                  Module {sortConfig.key === 'courseModule.title' && (sortConfig.direction === 'ascending' ? '↑' : '↓')}
+                </th>
+                <th onClick={() => sortData('courseChapter.title')}>
+                  Unit {sortConfig.key === 'courseChapter.title' && (sortConfig.direction === 'ascending' ? '↑' : '↓')}
+                </th>
+                <th onClick={() => sortData('lesson_title')}>
+                  Title {sortConfig.key === 'lesson_title' && (sortConfig.direction === 'ascending' ? '↑' : '↓')}
+                </th>
+                {canEdit && <th>Actions</th>}
+              </tr>
+            </thead>
 
             <tbody id="requestedLMS">
-            
               {/* Render LMS */}
               {currentOrgs.map((org, index) => (
                 <tr key={index}>
-                  {/* <td><img alt='thumbnail' src={org.thumbnail_URL} width={100}></img></td> */}
-                  {/* <td>{org.adminusername}</td> */}
-                  <td>{org.category && org.category.industry }</td>
+                  <td>{org.category && org.category.industry}</td>
                   <td>{org.course.course_title}</td>
                   <td>{org.courseModule && org.courseModule.title}</td>
                   <td>{org.courseChapter && org.courseChapter.title}</td>
                   <td>{org.lesson_title}</td>
 
-                  <td><i onClick={()=>window.location='/editlesson?id='+ org.id} className='fa fa-edit' style={{ paddingRight: '10px' }}></i><i onClick={()=>handleDelete(org.id)} className="fa-regular fa-trash-can"></i></td>
+                  {canEdit && (
+                    <td>
+                      <i onClick={()=>window.location='/editlesson?id='+ org.id} className='fa fa-edit' style={{ paddingRight: '10px', cursor: 'pointer' }}></i>
+                      <i onClick={()=>handleDelete(org.id)} className="fa-regular fa-trash-can" style={{ cursor: 'pointer' }}></i>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -240,7 +247,7 @@ const handleRowsPerPageChange = (e) => {
         </div>
         {/* Pagination */}
         <nav className='d-flex justify-content-end my-5 align-items-center'>
-        <Button
+          <Button
             className={`btn plain-btn ${currentPage === 1 ? 'disabled' : ''}`}
             onClick={handlePrevious}
             disabled={currentPage === 1}

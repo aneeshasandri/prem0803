@@ -18,33 +18,98 @@ function Industries() {
       fetchCategories();
     }, []);
   
-    const fetchCategories = async () => {
-      try {
-        get('categories')
-          .then(response => {
+    // const fetchCategories = async () => {
+    //   try {
+    //     get('categories')
+    //       .then(response => {
             
-            var role = localStorage.getItem("roletype");
-          var organizationid = localStorage.getItem("organizationid");
-          var authorid = localStorage.getItem("authorid");
-          var industrydata ='';
-          if (role === 'superadmin') {
-            industrydata = response.response.filter(category => role !== "employee" && role !== "organizationadmin" && !category.organization );
-          } else if (role === 'organizationadmin') {
-            industrydata = response.response.filter(category => role !== 'superadmin' && category.organization === organizationid);
-          } else {
-            industrydata = response.response.filter(category => role !== 'superadmin' && category.organization === organizationid && (category.updatedBy?.id === authorid || (!category.updatedBy && category.createdBy?.id === authorid)));
-          }
-          industrydata.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-            setCategories(industrydata);
-            setFilteredCategories(industrydata);
-          })
-          .catch(error => console.error('Error fetching data:', error));          
+    //         var role = localStorage.getItem("roletype");
+    //       var organizationid = localStorage.getItem("organizationid");
+    //       var authorid = localStorage.getItem("authorid");
+    //       var industrydata ='';
+    //       if (role === 'superadmin') {
+    //         industrydata = response.response.filter(category => role !== "employee" && role !== "organizationadmin" && !category.organization );
+    //       } else if (role === 'organizationadmin') {
+    //         industrydata = response.response.filter(category => role !== 'superadmin' && category.organization === organizationid);
+    //       } else {
+    //         industrydata = response.response.filter(category => role !== 'superadmin' && category.organization === organizationid && (category.updatedBy?.id === authorid || (!category.updatedBy && category.createdBy?.id === authorid)));
+    //       }
+    //       industrydata.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    //         setCategories(industrydata);
+    //         setFilteredCategories(industrydata);
+    //       })
+    //       .catch(error => console.error('Error fetching data:', error));          
     
-      } catch (error) {
-        console.error('Error fetching Categories:', error);
+    //   } catch (error) {
+    //     console.error('Error fetching Categories:', error);
+    //   }
+    // };
+
+//     const fetchCategories = async () => {
+//   try {
+//     const response = await get('categories');
+    
+//     const role = localStorage.getItem("roletype");
+//     const organizationid = localStorage.getItem("organizationid");
+//     let industrydata = [];
+    
+//     if (role === 'superadmin') {
+//       // Superadmin sees only categories without organization
+//       industrydata = response.response.filter(category => !category.organization);
+//     } else if (role === 'organizationadmin') {
+//       // Organization admin sees all categories in their organization
+//       industrydata = response.response.filter(category => 
+//         category.organization === organizationid
+//       );
+//     } else {
+//       // Teachers/employees see all categories in their organization
+//       industrydata = response.response.filter(category => 
+//         category.organization === organizationid
+//       );
+//     }
+    
+//     // Sort by creation date (newest first)
+//     industrydata.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    
+//     setCategories(industrydata);
+//     setFilteredCategories(industrydata);
+    
+//   } catch (error) {
+//     console.error('Error fetching Categories:', error);
+//   }
+// };
+  const fetchCategories = async () => {
+    try {
+      const response = await get('categories');
+
+      const role = localStorage.getItem("roletype");
+      const organizationid = localStorage.getItem("organizationid");
+
+      let industrydata = [];
+
+      if (role === 'superadmin') {
+        // Super Admin → only global categories
+        industrydata = response.response.filter(
+          category => !category.organization
+        );
+      } else {
+        // OA & Teachers → global + organization categories
+        industrydata = response.response.filter(
+          category =>
+            !category.organization ||
+            category.organization === organizationid
+        );
       }
-    };
-  
+
+      industrydata.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+      setCategories(industrydata);
+      setFilteredCategories(industrydata);
+
+    } catch (error) {
+      console.error('Error fetching Categories:', error);
+    }
+  };
     const handleChange = (e) => {
       setSearchQuery(e.target.value);
       filterCategories(e.target.value);
