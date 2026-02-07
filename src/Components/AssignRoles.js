@@ -199,6 +199,12 @@ function AssignRoles() {
         ]);
     };
 
+    const handleRemoveGroup = (indexToRemove) => {
+        setAssignedGroups(prevGroups => 
+            prevGroups.filter((_, index) => index !== indexToRemove)
+        );
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!selectedOptionRoles) {
@@ -275,6 +281,17 @@ function AssignRoles() {
                                                     onChange={(selectedOption) => handleChange(selectedOption, index)}
                                                     required
                                                 />
+                                            </Col>
+                                            <Col md={4} xl={4} lg={4} xs={12} className="form-group d-flex align-items-end">
+                                                {assignedGroups.length > 1 && (
+                                                    <Button
+                                                        type="button"
+                                                        variant="danger"
+                                                        onClick={() => handleRemoveGroup(index)}
+                                                    >
+                                                        Remove Group
+                                                    </Button>
+                                                )}
                                             </Col>
                                         </Row>
                                     ))}
