@@ -19,10 +19,6 @@ function CreateAssessment() {
     answer4: "",
     answer5: "",
     correct_answer: "",
-    // coursemodule: "",
-    // // coursechapter: "",
-    // // lms: "",
-    // assessmentQuiz: "",
   });
   const [selectedOption, setSelectedOption] = useState(null);
   const [optionsCourses, setOptionsCourse] = useState([]);
@@ -51,11 +47,12 @@ function CreateAssessment() {
   });
   const [isDraft, setIsDraft] = useState(false);
   const [isPublished, setIsPublished] = useState(false);
-  
+
   useEffect(() => {
     fetchCourseOptions();
     fetchExistingAssessments();
   }, []);
+
   const fetchExistingAssessments = async () => {
     try {
       const organizationid = localStorage.getItem("organizationid");
@@ -71,11 +68,16 @@ function CreateAssessment() {
           (cours) =>
             cours.organization &&
             cours.organization === organizationid &&
-            (cours.updatedBy?.id === authorid || (!cours.updatedBy && cours.createdBy?.id === authorid)) 
+            (cours.updatedBy?.id === authorid ||
+              (!cours.updatedBy && cours.createdBy?.id === authorid))
         );
       }
       const assessments = option
-        .filter((assessment) => assessment.organization === organizationid && assessment.type === "Standard")
+        .filter(
+          (assessment) =>
+            assessment.organization === organizationid &&
+            assessment.type === "Standard"
+        )
         .map((assessment) => ({
           value: assessment.id,
           label: assessment.title,
@@ -86,6 +88,7 @@ function CreateAssessment() {
       console.error("Error fetching existing assessments:", error);
     }
   };
+
   const fetchCourseOptions = async () => {
     const organizationid = localStorage.getItem("organizationid");
     try {
@@ -101,7 +104,8 @@ function CreateAssessment() {
           (cours) =>
             cours.organization &&
             cours.organization === organizationid &&
-            (cours.updatedBy?.id === authorid || (!cours.updatedBy && cours.createdBy?.id === authorid)) 
+            (cours.updatedBy?.id === authorid ||
+              (!cours.updatedBy && cours.createdBy?.id === authorid))
         );
       }
       const options = option.map((course) => ({
@@ -113,6 +117,7 @@ function CreateAssessment() {
       console.error("Error fetching Courses options:", error);
     }
   };
+
   const handleChangeCourses = (selectedOptionCourses) => {
     setSelectedOptionCourses(selectedOptionCourses);
     setFormData((prevState) => ({
@@ -123,6 +128,7 @@ function CreateAssessment() {
     setOptionsUnitModule([]);
     fetchExistingAssessments(selectedOptionCourses);
   };
+
   const fetchCourseModuleOption = async (selectedOptionCourses) => {
     try {
       const organizationid = localStorage.getItem("organizationid");
@@ -146,29 +152,24 @@ function CreateAssessment() {
     }
   };
 
-  // Handle module change
   const handleChangeModule = (selectedModule) => {
-    // const selectedModule = event.target.value;
-
     setSelectedOptionModule(selectedModule);
     setFormData((prevState) => ({
       ...prevState,
       coursemodule: selectedModule,
     }));
-
     fetchCourseUnitOption(selectedModule);
   };
+
   const fetchCourseUnitOption = async (selectedOptionModule) => {
     try {
       const organizationid = localStorage.getItem("organizationid");
       const response = await get(
         `coursechapter?courseModule=${selectedOptionModule}`
       );
-
       const options = response.response
         .map((unit) => {
           if (unit.organization === organizationid) {
-            // if (unit.organization === organizationid) {
             return {
               value: unit.id,
               label: unit.title,
@@ -182,10 +183,8 @@ function CreateAssessment() {
       console.error("Error fetching Unit options:", error);
     }
   };
-  // Handle unit change
-  const handleChangeUnit = (selectedUnit) => {
-    // const selectedUnit = event.target.value;
 
+  const handleChangeUnit = (selectedUnit) => {
     setSelectedOptionUnit(selectedUnit);
     setFormData((prevState) => ({
       ...prevState,
@@ -193,6 +192,7 @@ function CreateAssessment() {
     }));
     fetchCourseLessonOption(selectedUnit);
   };
+
   const fetchCourseLessonOption = async (selectedOptionUnit) => {
     try {
       const organizationid = localStorage.getItem("organizationid");
@@ -213,59 +213,61 @@ function CreateAssessment() {
       console.error("Error fetching Module options:", error);
     }
   };
-  const handleChangeLesson = (selectedLesson) => {
-    // const selectedLesson = event.target.value;
 
+  const handleChangeLesson = (selectedLesson) => {
     setSelectedOptionLesson(selectedLesson);
     setFormData((prevState) => ({
       ...prevState,
       lms: selectedLesson,
     }));
   };
+
   const [checkTimeout, setCheckTimeout] = useState(null);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    
+
     setFormData((prevState) => ({
       ...prevState,
       [name]: value,
     }));
-  
-    if (name === 'shortquestion' && value) {
-      // Clear any existing timeout
+
+    if (name === "shortquestion" && value) {
       if (checkTimeout) clearTimeout(checkTimeout);
-      
-      // Set new timeout
+
       const newTimeout = setTimeout(async () => {
-        const response = await get('assessment');
-        const existingQuestions = response.response.filter(question => question.organization?.id === localStorage.getItem('organizationid'));
-        
-        const isDuplicate = existingQuestions.some(
-          question => question.shortquestion?.toLowerCase() === value.toLowerCase()
+        const response = await get("assessment");
+        const existingQuestions = response.response.filter(
+          (question) =>
+            question.organization?.id === localStorage.getItem("organizationid")
         );
-  
+
+        const isDuplicate = existingQuestions.some(
+          (question) =>
+            question.shortquestion?.toLowerCase() === value.toLowerCase()
+        );
+
         if (isDuplicate) {
-          toast.error('This short question already exists. Please use a unique question.');
+          toast.error(
+            "This short question already exists. Please use a unique question."
+          );
         }
-      }, 500); // Wait 500ms after user stops typing
-  
+      }, 500);
+
       setCheckTimeout(newTimeout);
     }
   };
-  
-  
 
   const handleEditorChange = (name, content) => {
-    
     setFormData((prevState) => ({
       ...prevState,
       [name]: content,
     }));
   };
+
   const handleAssessmentChange = (selectedAssessment, event) => {
     if (event) {
-      event.stopPropagation(); // Stop event propagation
+      event.stopPropagation();
     }
     setSelectedAssessment(selectedAssessment.value);
     setFormData((prevState) => ({
@@ -344,7 +346,6 @@ function CreateAssessment() {
   const handleModuleSubmit = async (e, filter) => {
     e.preventDefault();
     const organizationid = localStorage.getItem("organizationid");
-    // const courseId = selectedOptionCourses?.value;
     if (!selectedOptionCourses) {
       toast.error("Please select a course before creating a module");
       return;
@@ -355,16 +356,13 @@ function CreateAssessment() {
         title: filter,
         organization: organizationid,
         course: selectedOptionCourses,
-        academicYear: localStorage.getItem("academicYear")
+        academicYear: localStorage.getItem("academicYear"),
       });
       if (response.statusCode === 201) {
         toast.success("New module added successfully", {
           onClose: () => {
             fetchCourseModuleOptionfilter(selectedOptionCourses, filter);
-
-            setNewModuleFormData({
-              title: "",
-            });
+            setNewModuleFormData({ title: "" });
             setSelectedOptionUnit(null);
             handleChangeUnit(selectedOptionUnit);
           },
@@ -377,10 +375,10 @@ function CreateAssessment() {
       toast.error("Failed to add new module");
     }
   };
+
   const handleUnitSubmit = async (e, filter) => {
     e.preventDefault();
     const organizationid = localStorage.getItem("organizationid");
-    // const moduleId = selectedOptionModule?.value;
     if (!selectedOptionModule) {
       toast.error("Please select a Module before creating a Unit");
       return;
@@ -391,14 +389,12 @@ function CreateAssessment() {
         title: filter,
         organization: organizationid,
         courseModule: selectedOptionModule,
-        academicYear: localStorage.getItem("academicYear")
+        academicYear: localStorage.getItem("academicYear"),
       });
       if (response.statusCode === 201) {
         toast.success("New Unit added successfully", {
           onClose: () => {
-            setNewUnitFormData({
-              title: "",
-            });
+            setNewUnitFormData({ title: "" });
             fetchCourseUnitOptionfilter(selectedOptionModule, filter);
           },
         });
@@ -410,16 +406,17 @@ function CreateAssessment() {
       toast.error("Failed to add new Unit");
     }
   };
+
   const handleQuizSubmit = () => {
     fetchExistingAssessments(selectedOptionCourses);
   };
+
   const authorid = localStorage.getItem("authorid");
 
   const handleSubmit = async (e) => {
-    debugger
     e.preventDefault();
-     if (!isDraft && !isPublished) {
-      toast.error('Please select either Draft or Publish before submitting.');
+    if (!isDraft && !isPublished) {
+      toast.error("Please select either Draft or Publish before submitting.");
       return;
     }
     try {
@@ -447,16 +444,16 @@ function CreateAssessment() {
         academicYear: localStorage.getItem("academicYear"),
         isDraft: isDraft,
         isPublished: isPublished,
-        status: isPublished
+        status: isPublished,
       };
       const responseData = await post("assessment", formDataWithAnswer);
       if (responseData.statusCode === 201) {
         toast.success("Created Successfully", {
           onClose: () => {
-            // window.location.href = "/questionbank";
             setFormData((prevState) => ({
-              ...prevState,
+              ...prevState,              // keeps course, coursemodule, coursechapter, lms, assessmentQuiz
               question: "",
+              shortquestion: "",
               difficultyLevel: "",
               correct_answer: "",
               answer1: "",
@@ -464,9 +461,12 @@ function CreateAssessment() {
               answer3: "",
               answer4: "",
               answer5: "",
-              explanation: ""
+              explanation: "",
             }));
-            setSelectedOption([]);
+            setSelectedOption(null);   // ✅ reset correct answer radio only
+            // ✅ selectedOptionCourses, selectedOptionModule,
+            //    selectedOptionUnit, selectedOptionLesson,
+            //    selectedAssessment are NOT reset — stays selected
           },
         });
       }
@@ -474,32 +474,38 @@ function CreateAssessment() {
       console.error("Error submitting form:", error);
     }
   };
+
   const handleLessonSubmit = async (e, filter) => {
     e.preventDefault();
     const organizationid = localStorage.getItem("organizationid");
-    // const moduleId = selectedOptionModule?.value;
     if (!selectedOptionUnit) {
-      toast.error('Please select a Unit before creating a Lesson');
+      toast.error("Please select a Unit before creating a Lesson");
       return;
     }
-    
-    try {      
-      const response = await post('/lms', { lesson_title: filter, organization: organizationid, course: selectedOptionCourses, courseModule: selectedOptionModule, courseChapter: selectedOptionUnit  });
+
+    try {
+      const response = await post("/lms", {
+        lesson_title: filter,
+        organization: organizationid,
+        course: selectedOptionCourses,
+        courseModule: selectedOptionModule,
+        courseChapter: selectedOptionUnit,
+      });
       if (response.statusCode === 201) {
-        toast.success('New Lesson added successfully',{
+        toast.success("New Lesson added successfully", {
           onClose: () => {
-            debugger
             fetchUnitLessonOptionfilter(selectedOptionUnit, filter);
-          }
+          },
         });
       } else {
-        toast.error('Failed to add new Unit');
+        toast.error("Failed to add new Unit");
       }
     } catch (error) {
-      console.error('Error adding new Unit:', error);
-      toast.error('Failed to add new Unit');
+      console.error("Error adding new Unit:", error);
+      toast.error("Failed to add new Unit");
     }
   };
+
   const fetchUnitLessonOptionfilter = async (unitId, filter) => {
     try {
       const organizationid = localStorage.getItem("organizationid");
@@ -510,28 +516,52 @@ function CreateAssessment() {
             return {
               value: unit.id,
               label: unit.lesson_title,
-              isselected: unit.lesson_title === filter
+              isselected: unit.lesson_title === filter,
             };
           }
           return null;
         })
         .filter(Boolean);
       setOptionsLessonUnit(options);
-      
-      const selectedLesson = options.find(Unit => Unit.label === filter || Unit.value === filter);
-  
+
+      const selectedLesson = options.find(
+        (Unit) => Unit.label === filter || Unit.value === filter
+      );
+
       if (selectedLesson) {
-        setSelectedOptionUnit(selectedLesson?.value); 
-        setFormData(prevState => ({
+        setSelectedOptionUnit(selectedLesson?.value);
+        setFormData((prevState) => ({
           ...prevState,
-          lms: selectedLesson?.value
+          lms: selectedLesson?.value,
         }));
       }
     } catch (error) {
-      console.error('Error fetching Unit options:', error);
+      console.error("Error fetching Unit options:", error);
     }
   };
-   return (
+
+ 
+  const selectedCourseValue = optionsCourses.find(
+    (o) => o.value === selectedOptionCourses
+  ) || null;
+
+  const selectedModuleValue = optionsModuleCourse.find(
+    (o) => o.value === selectedOptionModule
+  ) || null;
+
+  const selectedUnitValue = optionsUnitModule.find(
+    (o) => o.value === selectedOptionUnit
+  ) || null;
+
+  const selectedLessonValue = optionsLessonUnit.find(
+    (o) => o.value === selectedOptionLesson
+  ) || null;
+
+  const selectedAssessmentValue = existingAssessments.find(
+    (o) => o.value === selectedAssessment
+  ) || null;
+
+  return (
     <DashboardContent pageTitle="Create Question - Multiple Choice">
       <Row>
         <Col md={12}>
@@ -540,46 +570,54 @@ function CreateAssessment() {
               <Row>
                 <Col md={4} xl={4} lg={4} xs={12} className="form-group">
                   <Form.Label>Course:</Form.Label>
+                  {/* ✅ FIX: value prop added — dropdown stays selected after submit */}
                   <SelectField
                     options={optionsCourses}
                     placeholder="Select Course"
                     onChange={handleChangeCourses}
+                    value={selectedCourseValue}
                   />
                 </Col>
               </Row>
               <Row>
                 {selectedOptionCourses && (
                   <Col md={6} xl={6} lg={6} xs={12} className="form-group">
+                    {/* ✅ FIX: value prop added */}
                     <CustomSelectField
                       options={optionsModuleCourse}
                       placeholder="Select Module"
                       onChange={handleChangeModule}
                       isSearchable
                       selected={formData.coursemodule}
+                      value={selectedModuleValue}
                       handleModuleSubmit={handleModuleSubmit}
                     />
                   </Col>
                 )}
                 {selectedOptionModule && (
                   <Col md={6} xl={6} lg={6} xs={12} className="form-group">
+                    {/* ✅ FIX: value prop added */}
                     <UnitSelectField
                       options={optionsUnitModule}
                       placeholder="Select Unit"
                       onChange={handleChangeUnit}
                       isSearchable
                       selected={formData.coursechapter}
+                      value={selectedUnitValue}
                       handleUnitSubmit={handleUnitSubmit}
                     />
                   </Col>
                 )}
                 {selectedOptionUnit && (
                   <Col md={6} xl={6} lg={6} xs={12} className="form-group">
-                    <LessonSelectField 
-                      options={optionsLessonUnit} 
-                      placeholder="Select Lesson" 
-                      onChange={handleChangeLesson} 
-                      selected={formData.lms} 
-                      isSearchable 
+                    {/* ✅ FIX: value prop added */}
+                    <LessonSelectField
+                      options={optionsLessonUnit}
+                      placeholder="Select Lesson"
+                      onChange={handleChangeLesson}
+                      selected={formData.lms}
+                      value={selectedLessonValue}
+                      isSearchable
                       handleLessonSubmit={handleLessonSubmit}
                     />
                   </Col>
@@ -587,9 +625,10 @@ function CreateAssessment() {
                 {selectedOptionCourses && (
                   <Col md={12} xl={12} lg={12} xs={12} className="form-group">
                     <Form.Label>Assessment Title:</Form.Label>
+                    {/* ✅ FIX: value prop added */}
                     <SelectFieldQuiz
                       options={existingAssessments}
-                      value={selectedAssessment}
+                      value={selectedAssessmentValue}
                       selectedAssessment={selectedAssessment}
                       handleAssessmentChange={handleAssessmentChange}
                       isSearchable
@@ -605,13 +644,13 @@ function CreateAssessment() {
                 <Col md={12} className="form-group">
                   <Form.Group controlId="shortquestion">
                     <Form.Label>Short Question</Form.Label>
-                    <Form.Control 
-                      className="form-control" 
-                      name="shortquestion" 
-                      placeholder="Enter Short Form of Question" 
-                      type="text" 
-                      value={formData.shortquestion} 
-                      onChange={handleChange} 
+                    <Form.Control
+                      className="form-control"
+                      name="shortquestion"
+                      placeholder="Enter Short Form of Question"
+                      type="text"
+                      value={formData.shortquestion}
+                      onChange={handleChange}
                     />
                   </Form.Group>
                 </Col>
@@ -773,30 +812,30 @@ function CreateAssessment() {
               <Row>
                 <Col md={4} xl={4} lg={4} xs={12} className="form-group">
                   <Form.Label>Draft:</Form.Label>
-                  <Form.Check 
-                    type="radio" 
+                  <Form.Check
+                    type="radio"
                     name="draftorpublish"
-                    checked={isDraft} 
+                    checked={isDraft}
                     onChange={(e) => {
                       setIsDraft(e.target.checked);
                       if (e.target.checked) {
                         setIsPublished(false);
                       }
-                    }} 
+                    }}
                   />
                 </Col>
                 <Col md={4} xl={4} lg={4} xs={12} className="form-group">
                   <Form.Label>Publish:</Form.Label>
-                  <Form.Check 
+                  <Form.Check
                     type="radio"
                     name="draftorpublish"
-                    checked={isPublished} 
+                    checked={isPublished}
                     onChange={(e) => {
                       setIsPublished(e.target.checked);
                       if (e.target.checked) {
                         setIsDraft(false);
                       }
-                    }} 
+                    }}
                   />
                 </Col>
               </Row>

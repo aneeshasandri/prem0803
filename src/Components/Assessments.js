@@ -143,8 +143,12 @@ function Assessments() {
       // Sort by creation date
       activeQuizzes.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
       
-      setAssessments(activeQuizzes);
-      setFilteredAssessments(activeQuizzes);
+      const finalQuizzes = role === "student"
+  ? activeQuizzes.filter(q => q.isPublished === true)
+  : activeQuizzes;
+
+setAssessments(finalQuizzes); 
+setFilteredAssessments(finalQuizzes);
       
       console.log("Total quizzes:", qundata.length);
       console.log("Active quizzes:", activeQuizzes.length);
@@ -188,6 +192,24 @@ function Assessments() {
       toast.error("Failed to delete quiz");
     }
   }
+  const handleTogglePublish = async (question) => {
+  try {
+    const updatedStatus = {
+      isPublished: !question.isPublished,
+      isDraft: question.isPublished,
+      status: !question.isPublished,
+    };
+    await put(`assessment/${question._id}`, updatedStatus);
+    setQuizQuestions(prev =>
+      prev.map(q =>
+        q._id === question._id ? { ...q, ...updatedStatus } : q
+      )
+    );
+    toast.success(`Question ${!question.isPublished ? 'published' : 'moved to draft'} successfully`);
+  } catch (error) {
+    toast.error("Failed to update question status");
+  }
+};
   
   const getPageNumbers = () => {
     const totalPages = Math.ceil(filteredAssessments.length / assessmentsPerPage);
@@ -400,22 +422,35 @@ function Assessments() {
                 )}
 
                 <div className="mt-3">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => handleEditQuestion(question)}
-                    className="me-2"
-                  >
-                    <i className="fa fa-edit me-1"></i> Edit
-                  </Button>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={() => handleDeleteQuestion(question._id)}
-                  >
-                    <i className="fa fa-trash me-1"></i> Delete
-                  </Button>
-                </div>
+  {/* Status badge + toggle */}
+  <span className={`badge me-2 ${question?.isPublished ? 'bg-success' : 'bg-warning text-dark'}`}>
+    {question?.isPublished ? 'Published' : 'Draft'}
+  </span>
+  <Button
+    variant={question?.isPublished ? "warning" : "success"}
+    size="sm"
+    className="me-2"
+    onClick={() => handleTogglePublish(question)}
+  >
+    {question?.isPublished ? 'Move to Draft' : 'Publish'}
+  </Button>
+
+  <Button
+    variant="primary"
+    size="sm"
+    onClick={() => handleEditQuestion(question)}
+    className="me-2"
+  >
+    <i className="fa fa-edit me-1"></i> Edit
+  </Button>
+  <Button
+    variant="danger"
+    size="sm"
+    onClick={() => handleDeleteQuestion(question._id)}
+  >
+    <i className="fa fa-trash me-1"></i> Delete
+  </Button>
+</div>
               </div>
             )}
           </Col>

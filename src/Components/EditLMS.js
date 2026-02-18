@@ -24,6 +24,7 @@ function EditLMS() {
     courseChapter: "",
     pdf_URL: "",
     video_URL: "",
+    lesson_order: "",
   });
   const [groups, setGroups] = useState([{ title: '', description: '', thumbnail_URL: '', pdf_URL: '', video_URL: '', liveClassLink: '' }]);
 
@@ -605,6 +606,21 @@ const fetchCourseUnitOptions = async (selectedOptionModule) => {
                     <Form.Control type="text" id="lesson_title" name="lesson_title" className="form-control" onChange={handleChange} value={formData.lesson_title} required />
                   </Col>
                   </Row>
+                  <Row>
+  <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+    <Form.Label htmlFor="lesson_order">Lesson Order/Sequence Number:</Form.Label>
+    <Form.Control
+      type="number"
+      id="lesson_order"
+      name="lesson_order"
+      className="form-control"
+      value={formData.lesson_order || ''}
+      onChange={handleChange}
+      min="1"
+      placeholder="Enter sequence number (e.g. 1, 2, 3...)"
+    />
+  </Col>
+</Row>
                   <Row>
                   <Col md={8} xl={8} lg={8} xs={12} className="form-group">
                     <Form.Label htmlFor="lesson_description">Lesson Description:</Form.Label>

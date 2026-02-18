@@ -1642,52 +1642,53 @@ function StudentPracticeQuiz() {
   }, [timeLeft]);
 
   const startQuiz = async () => {
-    const authorId = localStorage.getItem("authorid");
-    const currentAttempts = await checkAttemptCount(authorId, id);
+  const authorId = localStorage.getItem("authorid");
+  const currentAttempts = await checkAttemptCount(authorId, id);
+
+  if (currentAttempts >= 10) {
+    toast.error("You have reached the maximum limit of 10 attempts for this quiz!");
+    return;
+  }
+
+  if (!selectedDifficulty || !questionCount) {
+    toast.error("Please select all required fields");
+    return;
+  }
+
+  await post("globalevents", {
+    name: `Assessment Started`,
+    type: "assessmentevent",
+    createdAt: new Date(),
+    organization: localStorage.getItem("organizationid"),
+    user: localStorage.getItem("authorid"),
+    index: id,
+    course: selectedCourse,
+    module: selectedModule,
+    unit: selectedUnit,
+    subject: selectedSubject,
+    topic: selectedTopic,
+    subtopic: selectedSubtopic,
+    difficulty: selectedDifficulty,
+    questionCount: questionCount,
+  });
+
   
-    if (currentAttempts >= 10) {
-      toast.error("You have reached the maximum limit of 10 attempts for this quiz!");
-      return;
-    }
+  localStorage.setItem('quizParams', JSON.stringify({
+    selectedCourse,
+    selectedModule,
+    selectedUnit,
+    selectedSubject,
+    selectedTopic,
+    selectedSubtopic,
+    selectedDifficulty,
+    questionCount,
+    selectedTimer
+  }));
+
   
-    if (!selectedDifficulty || !questionCount) {
-      toast.error("Please select all required fields");
-      return;
-    }
-  
-    await post("globalevents", {
-      name: `Assessment Started`,
-      type: "assessmentevent",
-      createdAt: new Date(),
-      organization: localStorage.getItem("organizationid"),
-      user: localStorage.getItem("authorid"),
-      index: id,
-      course: selectedCourse,
-      module: selectedModule,
-      unit: selectedUnit,
-      subject: selectedSubject,
-      topic: selectedTopic,
-      subtopic: selectedSubtopic,
-      difficulty: selectedDifficulty,
-      questionCount: questionCount,
-    });
-  
-    setQuestionsCount(questionCount);
-    setQuestionsDifficultyLevel(selectedDifficulty);
-    setTimer(selectedTimer);
-    setQuizStarted(true);
-    setTimeLeft(selectedTimer * 60);
-  
-    timerRef.current = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 0) {
-          clearInterval(timerRef.current);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-  };
+  const assessmentUrl = `/assessmentwindow?id=${id}&quiz=${slotId}`;
+  window.open(assessmentUrl, '_blank');
+};
 
   const renderDetail = (detail, detailIndex) => {
     const questionId = detail.id;

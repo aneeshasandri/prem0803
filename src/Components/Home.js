@@ -375,7 +375,7 @@ function Home() {
         }
     };
     
-    const courseChunks = chunkArray(courses, 3);
+    const courseChunks = chunkArray(courses, 4);
 
     console.log("🎨 Rendering component - loading:", loading, "error:", error, "hasWebData:", !!webData);
 
@@ -501,7 +501,7 @@ function Home() {
                                 {courseChunks.map((courseChunk, index) => (
                                     <Row className="courseslist" key={index}>
                                         {courseChunk.map((course, courseIndex) => (
-                                            <Col md={6} lg={4} sm={12} className="my-5" key={courseIndex}>
+                                            <Col md={6} lg={3} sm={12} className="my-5" key={courseIndex}>
                                                 <Card className="flex-fill h-100" onClick={() => checkCourseAccess(course)} style={{cursor:"pointer"}}>
                                                     <CardHeader className="p-0">
                                                         {course.price > 0 && (
@@ -557,7 +557,7 @@ function Home() {
                     <div id="contact"></div>
                     
                     <div className="footer">
-                        <Container className="py-5">
+                        <Container className="py-5 px-3">
                             <Row className="align-items-center">
                                 <Col md={6}>
                                     {webData.organization?.logo && (

@@ -232,7 +232,12 @@ function ListOfLMS() {
                   <td>{org.course.course_title}</td>
                   <td>{org.courseModule && org.courseModule.title}</td>
                   <td>{org.courseChapter && org.courseChapter.title}</td>
-                  <td>{org.lesson_title}</td>
+                  <td 
+    onClick={() => window.open(`/lms?id=${org.course.id}`, '_blank')} 
+    style={{ cursor: 'pointer', color: '#007bff' }}
+>
+    {org.lesson_title}
+</td>
 
                   {canEdit && (
                     <td>

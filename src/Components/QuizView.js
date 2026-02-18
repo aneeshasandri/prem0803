@@ -113,7 +113,7 @@ function QuizView() {
           && qun.pq_topic?.id === topic && 
           qun.pq_subtopic?.id === subtopic);
       } else {
-        questions = response.response;
+        questions = response.response.filter(q => q.isPublished === true);
       }
       
         // const questions = response.response;

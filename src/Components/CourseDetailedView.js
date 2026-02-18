@@ -805,10 +805,15 @@ function CourseDetailedView() {
                                     setSelectedChapter(chapter);                            
                                     if(chapter !== null) {setActiveTab("chapter");fetchChapterData(chapter);}
                                 }}
+                                // onLessonSelect={(lesson) => {
+                                //     setSelectedLesson(lesson);
+                                //     if(lesson !== null) { setActiveTab("lesson");}
+                                // }}
                                 onLessonSelect={(lesson) => {
-                                    setSelectedLesson(lesson);
-                                    if(lesson !== null) { setActiveTab("lesson");}
-                                }}
+    if(lesson !== null) {
+        window.open(`/lessonview?lessonId=${lesson.id}`, '_blank');
+    }
+}}
                             />
                         )}
                         {!isEnrolled && (role ==="Student") && (

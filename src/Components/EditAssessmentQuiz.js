@@ -17,6 +17,8 @@ function EditAssessmentQuiz() {
     timer: "",
     questionscount: "",
     assessmentQuiz: null,
+    isDraft: false,
+    isPublished: false, 
   });
   const [optionsCourses, setOptionsCourse] = useState([]);
   const [selectedOptionCourses, setSelectedOptionCourses] = useState(null);
@@ -362,9 +364,40 @@ function EditAssessmentQuiz() {
                             />
                           </Form.Group>
                         </Col>
+                        
                       </Row>
+                     <Row>
+  <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+    <Form.Label>Status:</Form.Label>
+    <div style={{ display: 'flex', flexDirection: 'row', gap: '20px', alignItems: 'center' }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: '5px', cursor: 'pointer' }}>
+        <input
+          type="radio"
+          name="draftorpublish"
+          checked={formData.isDraft === true}
+          onChange={() =>
+            setFormData({ ...formData, isDraft: true, isPublished: false })
+          }
+        />
+        Draft
+      </label>
+      <label style={{ display: 'flex', alignItems: 'center', gap: '5px', cursor: 'pointer' }}>
+        <input
+          type="radio"
+          name="draftorpublish"
+          checked={formData.isPublished === true}
+          onChange={() =>
+            setFormData({ ...formData, isPublished: true, isDraft: false })
+          }
+        />
+        Publish
+      </label>
+    </div>
+  </Col>
+</Row>
                     </>
                   )}
+                  
                   <Row>
                     <Col md={6} xl={6} lg={6} xs={12} className="form-group">
                       <Button

@@ -29,7 +29,8 @@ on:
           - studycenter
           - mathsclasses
           - phantom
-          - sigmaai  
+          - sigmaai 
+          - synthexa 
 
 jobs:
   build:

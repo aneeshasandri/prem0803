@@ -121,6 +121,10 @@ import EditPracticeChooseTheCorrect from "./Components/EditPracticeChooseTheCorr
 import BulkUploadQuestion from "./Components/BulkUploadQuestion.js";
 import BulkUpload from "./Components/BulkUpload.js";
 import Alumni from "./Components/Alumni";
+import LessonView from './Components/LessonView';
+import AssessmentWindow from './Components/AssessmentWindow';
+import CreateQuestionUnified from './Components/CreateQuestionUnified';
+import CreateQuizQuestions from './Components/CreateQuizQuestions';
 
 function App() {
   const [isOrganizationActive, setIsOrganizationActive] = useState(true);
@@ -362,7 +366,7 @@ useEffect(() => {
             <Route path="/assessments" element={<Assessments />} />
             <Route path="/editassessments" element={<EditAssessmentQuiz />} />
             <Route path="/createquestion" element={<CreateQuestion />} />
-            <Route path="/createquiz" element={<CreateQuestion />} />
+            <Route path="/createquiz" element={<CreateQuizQuestions />} />
             <Route path="/create-assessment" element={<CreateAssessment />} />
             <Route path="/fill-in-the-blanks" element={<FillInTheBlanks />} />
             <Route path="/editfillintheblank" element={<EditFillintheBlank />} />
@@ -447,7 +451,12 @@ useEffect(() => {
             <Route path="/bulkupload" element={<BulkUpload />} />
             <Route path="/alumni_profile" element={<Alumni />} />
             <Route path="/quizcohort" element={<QuizCohort />} />
-            <Route path="/editquizcohort" element={<EditQuizCohort />} /> 
+            <Route path="/editquizcohort" element={<EditQuizCohort />} />
+            <Route path="/lessonview" element={<LessonView />} />
+            <Route path="/assessmentwindow" element={<AssessmentWindow />} />
+            <Route path="/create-question-unified" element={<CreateQuestionUnified />} />
+            <Route path="/createquizquestions" element={<CreateQuizQuestions />} />
+            
           </Route>
         </Routes>
       </BrowserRouter>

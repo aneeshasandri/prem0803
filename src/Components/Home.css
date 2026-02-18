@@ -23,6 +23,28 @@ a{
     background-color: #000;
 }
 
+
+.carousel-indicators {
+    bottom: 100px !important; 
+    margin-bottom: 0 !important;
+}
+
+.carousel {
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+}
+.carousel-inner {
+    margin-bottom: 0 !important;
+}
+
+#about {
+    margin-top: -100px !important;
+    padding-top: 0 !important;
+}
+
+#about .mb-5 {
+    margin-bottom: 1rem !important;
+}
 .carousel-item {
     transition: transform 0.5s ease, opacity 0.5s ease;
 }
@@ -94,6 +116,10 @@ a{
     background: #ffffff;
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
     transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
+}
+
+.courseslist {
+    margin-top: 10px !important;
 }
 
 .courseslist .card:hover {

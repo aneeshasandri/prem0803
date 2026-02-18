@@ -17,17 +17,19 @@ function EditModule() {
   const [thumbnailURL, setThumbnailURL] = useState('');
   const [moduleSummary, setModuleSummary] = useState('');
   const [moduleDescription, setModuleDescription] = useState('');
+  const [moduleOrder, setModuleOrder] = useState(''); 
   const organizationid = localStorage.getItem("organizationid");
   const [Modules, setModules] = useState([]);
   const [courses, setCourses] = useState([]);
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [id, setId] = useState(null);
   const location = useLocation();
+
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
     const id = searchParams.get("id");
-    setId(id); // Set the ID value in the state variable
-    fetchModules(id); // Fetch Modules data based on the ID
+    setId(id);
+    fetchModules(id);
   }, [location.search]);
 
   useEffect(() => {
@@ -62,9 +64,6 @@ function EditModule() {
     fetchCourses();
   }, []);
 
-  // const handleChangeCourse = (selectedOption) => {
-  //   setSelectedCourse(selectedOption); // Set the entire selected option
-  // };
   const fetchModules = async (id) => {
     try {
         const response = await get('coursemodule/' + id);
@@ -72,13 +71,13 @@ function EditModule() {
         setSelectedCourse(response.response.course?.id);
         setModuleSummary(response.response.module_summary);
         setModuleDescription(response.response.module_description);
-      // Update form data with fetched organization data
-      setFormData(response.response);
-      
+        setModuleOrder(response.response.module_order || '');  
+        setFormData(response.response);
     } catch (error) {
       console.error("Error fetching Modules:", error);
     }
   };
+
   const [response, setResponse] = useState(null);
 
   const handleChange = (e) => {
@@ -88,6 +87,7 @@ function EditModule() {
       [name]: value,
     }));
   };
+
   const handleChangeCourse = (selectedOption) => {
     setSelectedCourse(selectedOption);
     setFormData((prevState) => ({
@@ -95,6 +95,7 @@ function EditModule() {
       course: selectedOption,
     }));
   };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setCreating(true);
@@ -104,6 +105,7 @@ function EditModule() {
       academicYear: localStorage.getItem("academicYear"),
       module_summary: moduleSummary,
       module_description: moduleDescription,
+      module_order: moduleOrder,                          
     };
     try {
       const responseData = await put("coursemodule/" + id, updatedFormData);
@@ -120,7 +122,6 @@ function EditModule() {
       console.error("Error submitting form:", error);
     } finally {
       setCreating(false);
-
     }
   };
 
@@ -157,19 +158,19 @@ function EditModule() {
                       />
                     </Col>
                     <Col md={4} xl={4} lg={4} xs={12} className="form-group">
-                    <Form.Label>Select Course:</Form.Label>
-                    <SelectField 
-                      options={courses}
-                      value={selectedCourse} // Should be an object
-                      placeholder="Select Course" 
-                      selected={selectedCourse}
-                      onChange={handleChangeCourse}
-                      required
-                    />
-                  </Col>
-                    </Row>
-                    <Row>
-                    
+                      <Form.Label>Select Course:</Form.Label>
+                      <SelectField 
+                        options={courses}
+                        value={selectedCourse}
+                        placeholder="Select Course" 
+                        selected={selectedCourse}
+                        onChange={handleChangeCourse}
+                        required
+                      />
+                    </Col>
+                  </Row>
+
+                  <Row>
                     <Col md={8} className="form-group">
                       <Form.Label>Module Summary:</Form.Label>
                       <QuillEditor
@@ -186,14 +187,35 @@ function EditModule() {
                         onChange={(content) => setModuleDescription(content)}
                       />
                     </Col>
-                    </Row>
-                    <Row>
+                  </Row>
+
+                  {/* ✅ NEW: Step 4 - Module Order field added after Description, before button */}
+                  <Row>
                     <Col md={4} xl={4} lg={4} xs={12} className="form-group">
-                    <Button type="submit" disabled={uploading} className="mt-5 btn-fill-lg btn-gradient-yellow btn-hover-bluedark" >
+                      <Form.Label htmlFor="module_order">
+                        Module Order/Sequence Number:
+                      </Form.Label>
+                      <Form.Control
+                        type="number"
+                        id="module_order"
+                        name="module_order"
+                        className="form-control"
+                        value={moduleOrder}
+                        onChange={(e) => setModuleOrder(e.target.value)}
+                        min="1"
+                        placeholder="Enter sequence number (e.g. 1, 2, 3...)"
+                      />
+                    </Col>
+                  </Row>
+
+                  <Row>
+                    <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+                      <Button type="submit" disabled={uploading} className="mt-5 btn-fill-lg btn-gradient-yellow btn-hover-bluedark">
                         {uploading ? 'Uploading...' : 'Update Module'}
                       </Button>
                     </Col>
                   </Row>
+
                 </Form>
               </div>
             </div>

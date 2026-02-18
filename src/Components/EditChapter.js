@@ -19,6 +19,7 @@ function EditChapter() {
   const [selectedModule, setSelectedModule] = useState(null);
   const [unitSummary, setUnitSummary] = useState('');
   const [unitDescription, setUnitDescription] = useState('');
+  const [unitOrder, setUnitOrder] = useState('');
   const organizationid = localStorage.getItem("organizationid");
 
   useEffect(() => {
@@ -64,6 +65,7 @@ function EditChapter() {
       setSelectedModule(response.response.courseModule?.id);
       setUnitSummary(response.response.unit_summary);
       setUnitDescription(response.response.unit_description);
+      setUnitOrder(response.response.unit_order || '');
     } catch (error) {
       console.error("Error fetching Units:", error);
     }
@@ -87,6 +89,7 @@ function EditChapter() {
         courseModule: selectedModule,
         unit_summary: unitSummary,
         unit_description: unitDescription,
+        unit_order: unitOrder,
       };
       
       const responseData = await put("coursechapter/" + id, updatedFormData);
@@ -164,6 +167,20 @@ function EditChapter() {
                     />
                   </Col>
                 </Row>
+                <Row>
+          <Col md={4} className="form-group">
+            <Form.Label htmlFor="unit_order">Unit Order/Sequence Number:</Form.Label>
+            <Form.Control
+              type="number"
+              id="unit_order"
+              className="form-control"
+              value={unitOrder}
+              onChange={(e) => setUnitOrder(e.target.value)}
+              min="1"
+              placeholder="Enter sequence number (e.g. 1, 2, 3...)"
+            />
+          </Col>
+        </Row>
                 <Row>
                   <Col md={4} className="form-group">
                     <Form.Label>Select Course:</Form.Label>
