@@ -857,10 +857,19 @@ function Results() {
       console.log("Submission Status:", result.submissionStatus);
       console.log("Existing correctPercentage:", result.correctPercentage);
       console.log("Answers:", result.answers);
-      
+
+      // Check if any answer is still unevaluated (isCorrect === null or undefined)
+      const hasUnevaluatedAnswers = result.answers?.some(
+        answer => answer.isCorrect === null || answer.isCorrect === undefined
+      );
+
       let calculatedPercentage = result.correctPercentage;
 
-      if (calculatedPercentage === null && result.answers && result.answers.length > 0) {
+      // If any answer is unevaluated, treat entire result as not yet evaluated
+      if (hasUnevaluatedAnswers) {
+        console.log("Has unevaluated answers, treating correctPercentage as null");
+        calculatedPercentage = null;
+      } else if (calculatedPercentage === null && result.answers && result.answers.length > 0) {
         console.log("Calculating percentage from answers...");
         calculatedPercentage = calculatePercentageFromAnswers(result.answers);
         console.log("Newly calculated percentage:", calculatedPercentage);
@@ -1214,7 +1223,9 @@ function Results() {
                     </td>
                     <td>
                       {OrgAdmin?.correctPercentage === null
-                        ? (roletype.toLowerCase() === 'student' && OrgAdmin?.submissionStatus === "saved" && (OrgAdmin?.assessment?.type === "practice") ? 'N/A' : <span style={{ color: 'red' }}>Evaluating</span>)
+                        ? (OrgAdmin?.submissionStatus === "saved"
+                          ? 'Not Submitted'
+                          : <span style={{ color: 'orange' }}>Evaluating</span>)
                         : OrgAdmin?.assessment?.averagePassPercentage <= OrgAdmin?.correctPercentage
                           ? "Pass"
                           : (OrgAdmin?.assessment?.type === "practice") ? "N/A" : "Fail"

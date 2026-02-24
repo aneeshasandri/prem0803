@@ -371,13 +371,12 @@ function EnrolledQuiz() {
     const [searchTerm, setSearchTerm] = useState("");
     const [quizSlotIds, setQuizSlotIds] = useState({});
 
-    // Pagination state
     const [organizationsPerPageAssessments, setOrganizationsPerPageAssessments] = useState(10);
     const [currentPageAssessments, setCurrentPageAssessments] = useState(1);
 
     const authorid = localStorage.getItem("authorid");
+    const organizationid = localStorage.getItem("organizationid");
 
-    // Use a plain object for submissionStatuses
     const submissionStatuses = useRef({});
 
     useEffect(() => {
@@ -388,18 +387,16 @@ function EnrolledQuiz() {
     const fetchQuizzes = async () => {
         try {
             const response = await get('usercourseenrollment');
-            const organizationid = localStorage.getItem("organizationid");
             const allQuizzes = response.response.filter(admin =>
                 admin.organization && admin.organization?.id === organizationid &&
-                admin.user && admin.user.id === authorid && admin.course.status === true
-                && admin.course?.type === "Quiz"
+                admin.user && admin.user.id === authorid &&
+                admin.status === true
             );
 
             setQuizzes(allQuizzes);
             const courseIds = allQuizzes.map(quiz => quiz?.course.id);
             setCourseIds(courseIds);
 
-            // Fetch assessments
             await fetchAssessments(courseIds);
             setIsLoading(false);
         } catch (error) {
@@ -411,63 +408,68 @@ function EnrolledQuiz() {
     const fetchAssessments = async (courseIds) => {
         try {
             const response = await get('assessmentquiz');
+
             const filteredAssessments = response.response.filter(assessment =>
-                courseIds.includes(assessment.course?.id)
+                courseIds.includes(assessment.course?.id) &&
+                assessment.organization === organizationid
             );
 
-            // Get unique user IDs from both updatedBy and createdBy
             const userIds = [...new Set([
-                ...filteredAssessments.map(quiz => quiz.updatedBy),
-                ...filteredAssessments.map(quiz => quiz.createdBy)
+                ...filteredAssessments.map(quiz =>
+                    quiz.updatedBy && typeof quiz.updatedBy === 'string' ? quiz.updatedBy :
+                    quiz.updatedBy && typeof quiz.updatedBy === 'object' ? quiz.updatedBy.id : null
+                ),
+                ...filteredAssessments.map(quiz =>
+                    quiz.createdBy && typeof quiz.createdBy === 'string' ? quiz.createdBy :
+                    quiz.createdBy && typeof quiz.createdBy === 'object' ? quiz.createdBy.id : null
+                )
             ])].filter(id => id);
 
-            // Fetch user details
             await fetchUserDetails(userIds);
 
             filteredAssessments.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
             setAssessments(filteredAssessments);
 
-            // Fetch quiz calendar time slots
             const quizCalendarResponse = await get('quizcalendar');
             const timeSlotResponse = await get('quizcalendartimeslot');
-            
+
             const slotMap = {};
             filteredAssessments.forEach(assessment => {
-                // Find quiz calendar for this assessment
                 const quizCalendar = quizCalendarResponse.response.find(
                     cal => cal.assessmentQuiz?.id === assessment.id
                 );
-                
+
                 if (quizCalendar) {
-                    // Find active time slot for this quiz calendar
-                    const timeSlot = timeSlotResponse.response.find(
+                    const studentSlot = timeSlotResponse.response.find(
+                        slot =>
+                            slot.quiz_calendar?.id === quizCalendar.id &&
+                            slot.subscribed_students?.some(s => s.id === authorid || s === authorid)
+                    );
+                    const anySlot = timeSlotResponse.response.find(
                         slot => slot.quiz_calendar?.id === quizCalendar.id
                     );
-                    
-                    if (timeSlot) {
-                        slotMap[assessment.id] = timeSlot.id;
+
+                    if (studentSlot) {
+                        slotMap[assessment.id] = studentSlot.id;
+                    } else if (anySlot) {
+                        slotMap[assessment.id] = anySlot.id;
                     }
                 }
             });
-            
+
             setQuizSlotIds(slotMap);
 
-            // Fetch submission statuses
             const responsereports = await get('assessmentreports');
-
-            // Filter reports for current user
             const userReports = responsereports.response.filter(
                 result => result.user?.id === authorid
             );
 
-            // Group reports by assessment and get the latest one
             filteredAssessments.forEach(assessment => {
                 const assessmentReports = userReports.filter(
                     report => report.assessment?.id === assessment.id
                 );
 
                 if (assessmentReports.length > 0) {
-                    // Sort by date and get the most recent report
                     const latestReport = assessmentReports.sort(
                         (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
                     )[0];
@@ -486,10 +488,14 @@ function EnrolledQuiz() {
 
     const fetchUserDetails = async (userIds) => {
         try {
-            const userResponses = await Promise.all(userIds.map(id => get(`/users/${id}`)));
+            const validIds = userIds.filter(id => id && typeof id === 'string');
+            if (validIds.length === 0) return;
+            const userResponses = await Promise.all(validIds.map(id => get(`/users/${id}`)));
             const userDetailsMap = userResponses.reduce((acc, response) => {
-                const user = response.response;
-                acc[user.id] = { firstname: user.firstname, lastname: user.lastname };
+                if (response?.response) {
+                    const user = response.response;
+                    acc[user.id] = { firstname: user.firstname, lastname: user.lastname };
+                }
                 return acc;
             }, {});
             setUserDetails(userDetailsMap);
@@ -498,17 +504,31 @@ function EnrolledQuiz() {
         }
     };
 
+    const getInstructorName = (assessment) => {
+        const updatedBy = assessment.updatedBy;
+        const createdBy = assessment.createdBy;
+        if (updatedBy && typeof updatedBy === 'object' && updatedBy.firstname) {
+            return `${updatedBy.firstname} ${updatedBy.lastname || ''}`.trim();
+        }
+        if (updatedBy && typeof updatedBy === 'string' && userDetails[updatedBy]) {
+            return `${userDetails[updatedBy].firstname} ${userDetails[updatedBy].lastname || ''}`.trim();
+        }
+        if (createdBy && typeof createdBy === 'object' && createdBy.firstname) {
+            return `${createdBy.firstname} ${createdBy.lastname || ''}`.trim();
+        }
+        if (createdBy && typeof createdBy === 'string' && userDetails[createdBy]) {
+            return `${userDetails[createdBy].firstname} ${userDetails[createdBy].lastname || ''}`.trim();
+        }
+        return "N/A";
+    };
+
     const getStatus = (assessmentId) => {
         const status = submissionStatuses.current[assessmentId];
         if (!status) return "Assigned";
-
         switch (status.submissionStatus) {
-            case "saved":
-                return "Resume";
-            case "submitted":
-                return "Completed";
-            default:
-                return "Assigned";
+            case "saved": return "Resume";
+            case "submitted": return "Completed";
+            default: return "Assigned";
         }
     };
 
@@ -528,14 +548,8 @@ function EnrolledQuiz() {
     const filterAssessments = (assessments) => {
         return assessments.filter(assessment => {
             const typeText = assessment.type;
-            const instructorName = (userDetails[assessment.updatedBy]
-                ? `${userDetails[assessment.updatedBy].firstname} ${userDetails[assessment.updatedBy].lastname}`
-                : userDetails[assessment.createdBy]
-                    ? `${userDetails[assessment.createdBy].firstname} ${userDetails[assessment.createdBy].lastname}`
-                    : "N/A").toLowerCase();
-
+            const instructorName = getInstructorName(assessment).toLowerCase();
             const status = getStatus(assessment.id);
-
             return (
                 assessment?.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
                 (assessment?.course?.course_title?.toLowerCase().includes(searchTerm.toLowerCase())) ||
@@ -547,46 +561,21 @@ function EnrolledQuiz() {
     };
 
     const sortedAssessments = [...filterAssessments(assessments)].sort((a, b) => {
-        let aValue;
-        let bValue;
-
+        let aValue, bValue;
         switch (sortConfig.key) {
-            case 'title':
-                aValue = a.title;
-                bValue = b.title;
-                break;
-            case 'difficultyLevel':
-                aValue = a.difficultyLevel;
-                bValue = b.difficultyLevel;
-                break;
-            case 'timer':
-                aValue = a.timer;
-                bValue = b.timer;
-                break;
-            case 'averagePassPercentage':
-                aValue = a.averagePassPercentage;
-                bValue = b.averagePassPercentage;
-                break;
-            case 'type':
-                aValue = a.type;
-                bValue = b.type;
-                break;
+            case 'title': aValue = a.title; bValue = b.title; break;
+            case 'difficultyLevel': aValue = a.difficultyLevel; bValue = b.difficultyLevel; break;
+            case 'timer': aValue = a.timer; bValue = b.timer; break;
+            case 'averagePassPercentage': aValue = a.averagePassPercentage; bValue = b.averagePassPercentage; break;
+            case 'type': aValue = a.type; bValue = b.type; break;
             case 'instructor':
-                aValue = userDetails[a.updatedBy]?.firstname + " " + userDetails[a.updatedBy]?.lastname ||
-                    userDetails[a.createdBy]?.firstname + " " + userDetails[a.createdBy]?.lastname;
-                bValue = userDetails[b.updatedBy]?.firstname + " " + userDetails[b.updatedBy]?.lastname ||
-                    userDetails[b.createdBy]?.firstname + " " + userDetails[b.createdBy]?.lastname;
+                aValue = getInstructorName(a).toLowerCase();
+                bValue = getInstructorName(b).toLowerCase();
                 break;
-            default:
-                return 0;
+            default: return 0;
         }
-
-        if (aValue < bValue) {
-            return sortConfig.direction === 'asc' ? -1 : 1;
-        }
-        if (aValue > bValue) {
-            return sortConfig.direction === 'asc' ? 1 : -1;
-        }
+        if (aValue < bValue) return sortConfig.direction === 'asc' ? -1 : 1;
+        if (aValue > bValue) return sortConfig.direction === 'asc' ? 1 : -1;
         return 0;
     });
 
@@ -595,29 +584,29 @@ function EnrolledQuiz() {
         setCurrentPageAssessments(1);
     };
 
+    // ✅ FIX: Take Quiz → /quiz route
     const handleTakeQuiz = (assessment) => {
         const quizSlotId = quizSlotIds[assessment.id];
-        
         if (!quizSlotId) {
             alert("Quiz slot not found. Please contact administrator.");
             return;
         }
-        
-        const baseUrl = (assessment.type === "Practice" || assessment.type === "practice")
+        const isPractice = assessment.type === "Practice" || assessment.type === "practice";
+        window.location.href = isPractice
             ? `/createpracticequiz?id=${assessment.id}&quiz=${quizSlotId}`
             : `/quiz?id=${assessment.id}&quiz=${quizSlotId}`;
-        
-        window.location.href = baseUrl;
     };
 
+    // ✅ FIX: Resume → back to /quiz page with resume param, NOT /EditResult
     const handleResume = (assessment) => {
-        const baseUrl = (assessment.type === "Practice" || assessment.type === "practice")
-            ? "/editquizresult?id="
-            : "/EditResult?id=";
-        window.location.href = baseUrl + getStatusId(assessment.id);
+        const quizSlotId = quizSlotIds[assessment.id];
+        const reportId = getStatusId(assessment.id);
+        const isPractice = assessment.type === "Practice" || assessment.type === "practice";
+        window.location.href = isPractice
+            ? `/editquizresult?id=${reportId}`
+            : `/quiz?id=${assessment.id}&quiz=${quizSlotId}&resume=${reportId}`;
     };
 
-    // Pagination logic
     const indexOfLastAssessment = currentPageAssessments * organizationsPerPageAssessments;
     const indexOfFirstAssessment = indexOfLastAssessment - organizationsPerPageAssessments;
     const paginatedAssessments = sortedAssessments.slice(indexOfFirstAssessment, indexOfLastAssessment);
@@ -625,7 +614,6 @@ function EnrolledQuiz() {
     const renderPagination = (totalItems, itemsPerPage, currentPage, setCurrentPage) => {
         const totalPages = Math.ceil(totalItems / itemsPerPage);
         const pageNumbers = [];
-
         for (let i = 1; i <= totalPages; i++) {
             pageNumbers.push(
                 <Pagination.Item key={i} active={i === currentPage} onClick={() => setCurrentPage(i)}>
@@ -633,7 +621,6 @@ function EnrolledQuiz() {
                 </Pagination.Item>
             );
         }
-
         return (
             <Pagination className='d-flex justify-content-end my-5 align-items-center'>
                 <Pagination.Prev onClick={() => currentPage > 1 && setCurrentPage(currentPage - 1)} />
@@ -667,87 +654,85 @@ function EnrolledQuiz() {
                 </Col>
             </Row>
 
-            <Table className="table display data-table" striped hover responsive>
-                <thead>
-                    <tr>
-                        <th onClick={() => requestSort('title')} style={{ cursor: 'pointer' }}>
-                            Assessment Title
-                            {sortConfig.key === 'title' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
-                        </th>
-                        <th>Quiz Title</th>
-                        <th onClick={() => requestSort('difficultyLevel')} style={{ cursor: 'pointer' }}>
-                            Difficulty Level
-                            {sortConfig.key === 'difficultyLevel' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
-                        </th>
-                        <th onClick={() => requestSort('timer')} style={{ cursor: 'pointer' }}>
-                            Duration
-                            {sortConfig.key === 'timer' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
-                        </th>
-                        <th onClick={() => requestSort('averagePassPercentage')} style={{ cursor: 'pointer' }}>
-                            Pass Percentage
-                            {sortConfig.key === 'averagePassPercentage' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
-                        </th>
-                        <th onClick={() => requestSort('type')} style={{ cursor: 'pointer' }}>
-                            Type
-                            {sortConfig.key === 'type' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
-                        </th>
-                        <th onClick={() => requestSort('instructor')} style={{ cursor: 'pointer' }}>
-                            Instructor
-                            {sortConfig.key === 'instructor' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
-                        </th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {paginatedAssessments.length === 0 ? (
-                        <tr>
-                            <td colSpan="9" className="text-center">No Assessments Available</td>
-                        </tr>
-                    ) : (
-                        paginatedAssessments.map((assessment, index) => (
-                            <tr key={index}>
-                                <td>{assessment.title}</td>
-                                <td>
-                                    {assessment?.course && assessment?.course.course_title
-                                        ? assessment?.course.course_title
-                                        : `${assessment?.type} ${assessment.type.toLowerCase() === "random" ? assessment?.assessmentQuizTitle ? "(" + assessment?.assessmentQuizTitle + ")" : "" : ''}`}
-                                </td>
-                                <td>{assessment.difficultyLevel}</td>
-                                <td>{assessment.timer}</td>
-                                <td>{assessment.averagePassPercentage}</td>
-                                <td>{assessment.type}</td>
-                                <td>
-                                    {userDetails[assessment.updatedBy]
-                                        ? `${userDetails[assessment.updatedBy].firstname} ${userDetails[assessment.updatedBy].lastname}`
-                                        : userDetails[assessment.createdBy]
-                                            ? `${userDetails[assessment.createdBy].firstname} ${userDetails[assessment.createdBy].lastname}`
-                                            : "N/A"}
-                                </td>
-                                <td>{getStatus(assessment.id)}</td>
-                                <td style={{ cursor: "pointer" }}>
-                                    {getStatus(assessment.id) === "Resume" ? (
-                                        <p 
-                                            style={{ textDecoration: "underline", fontWeight: "600", cursor: "pointer" }}
-                                            onClick={() => handleResume(assessment)}
-                                        >
-                                            Resume
-                                        </p>
-                                    ) : (
-                                        <p 
-                                            style={{ textDecoration: "underline", fontWeight: "600", cursor: "pointer" }}
-                                            onClick={() => handleTakeQuiz(assessment)}
-                                        >
-                                            Take Quiz
-                                        </p>
-                                    )}
-                                </td>
+            {isLoading ? (
+                <div className="text-center">
+                    <Spinner animation="border" role="status">
+                        <span className="sr-only">Loading...</span>
+                    </Spinner>
+                </div>
+            ) : (
+                <>
+                    <Table className="table display data-table" striped hover responsive>
+                        <thead>
+                            <tr>
+                                <th onClick={() => requestSort('title')} style={{ cursor: 'pointer' }}>
+                                    Assessment Title {sortConfig.key === 'title' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
+                                </th>
+                                <th>Quiz Title</th>
+                                <th onClick={() => requestSort('difficultyLevel')} style={{ cursor: 'pointer' }}>
+                                    Difficulty Level {sortConfig.key === 'difficultyLevel' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
+                                </th>
+                                <th onClick={() => requestSort('timer')} style={{ cursor: 'pointer' }}>
+                                    Duration {sortConfig.key === 'timer' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
+                                </th>
+                                <th onClick={() => requestSort('averagePassPercentage')} style={{ cursor: 'pointer' }}>
+                                    Pass Percentage {sortConfig.key === 'averagePassPercentage' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
+                                </th>
+                                <th onClick={() => requestSort('type')} style={{ cursor: 'pointer' }}>
+                                    Type {sortConfig.key === 'type' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
+                                </th>
+                                <th onClick={() => requestSort('instructor')} style={{ cursor: 'pointer' }}>
+                                    Instructor {sortConfig.key === 'instructor' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
+                                </th>
+                                <th>Status</th>
+                                <th>Actions</th>
                             </tr>
-                        ))
-                    )}
-                </tbody>
-            </Table>
-            {renderPagination(sortedAssessments.length, organizationsPerPageAssessments, currentPageAssessments, setCurrentPageAssessments)}
+                        </thead>
+                        <tbody>
+                            {paginatedAssessments.length === 0 ? (
+                                <tr>
+                                    <td colSpan="9" className="text-center">No Assessments Available</td>
+                                </tr>
+                            ) : (
+                                paginatedAssessments.map((assessment, index) => (
+                                    <tr key={index}>
+                                        <td>{assessment.title}</td>
+                                        <td>
+                                            {assessment?.course && assessment?.course.course_title
+                                                ? assessment?.course.course_title
+                                                : `${assessment?.type} ${assessment.type.toLowerCase() === "random" ? assessment?.assessmentQuizTitle ? "(" + assessment?.assessmentQuizTitle + ")" : "" : ''}`}
+                                        </td>
+                                        <td>{assessment.difficultyLevel}</td>
+                                        <td>{assessment.timer}</td>
+                                        <td>{assessment.averagePassPercentage}</td>
+                                        <td>{assessment.type}</td>
+                                        <td>{getInstructorName(assessment)}</td>
+                                        <td>{getStatus(assessment.id)}</td>
+                                        <td style={{ cursor: "pointer" }}>
+                                            {getStatus(assessment.id) === "Resume" ? (
+                                                <p
+                                                    style={{ textDecoration: "underline", fontWeight: "600", cursor: "pointer" }}
+                                                    onClick={() => handleResume(assessment)}
+                                                >
+                                                    Resume
+                                                </p>
+                                            ) : (
+                                                <p
+                                                    style={{ textDecoration: "underline", fontWeight: "600", cursor: "pointer" }}
+                                                    onClick={() => handleTakeQuiz(assessment)}
+                                                >
+                                                    Take Quiz
+                                                </p>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))
+                            )}
+                        </tbody>
+                    </Table>
+                    {renderPagination(sortedAssessments.length, organizationsPerPageAssessments, currentPageAssessments, setCurrentPageAssessments)}
+                </>
+            )}
         </DashboardContent>
     );
 }

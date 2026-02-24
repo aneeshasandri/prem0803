@@ -406,6 +406,7 @@ function CreateQuestionUnified() {
       const payload = {
         ...formData,
         type: currentType,
+        questionType: currentType,
         organization: organizationid,
         assessmentCluster,
         courseCluster: CourseCluster,
