@@ -363,6 +363,13 @@ function Sidebar({ isOpen, toggleSidebar }) {
                                 </a>
                             </li>
                         )}
+                        {roletype === 'organizationadmin' && (
+    <li className="nav-item sidebar-nav-item">
+        <a href="/pending-verifications" className="nav-link">
+            <i className="fa fa-clock"></i><span>Pending Verifications</span>
+        </a>
+    </li>
+)}
                     </ul>
                 </div>
             </div>

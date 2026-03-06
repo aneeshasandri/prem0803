@@ -682,7 +682,8 @@ function FillInTheBlanks() {
     question: "",
     shortquestion: "",
     difficultyLevel: "",
-    explanation: ""
+    explanation: "",
+    questionMarks: "",
   });
   const [optionsCourses, setOptionsCourse] = useState([]);
   const [selectedOptionCourses, setSelectedOptionCourses] = useState(null);
@@ -1008,9 +1009,7 @@ function FillInTheBlanks() {
         toast.success('New module added successfully', {
           onClose: () => {
             fetchCourseModuleOptionfilter(selectedOptionCourses, filter);
-            setNewModuleFormData({
-              title: '',
-            });
+            setNewModuleFormData({ title: '' });
             setSelectedOptionUnit(null);
             handleChangeUnit(selectedOptionUnit);
           }
@@ -1137,13 +1136,17 @@ function FillInTheBlanks() {
       toast.error('Please select either Draft or Publish before submitting.');
       return;
     }
+
+    if (!formData.questionMarks || Number(formData.questionMarks) < 1) {
+      toast.error('Please enter valid marks for this question (minimum 1).');
+      return;
+    }
     
     try {
       const roleid = localStorage.getItem("roleid");
       const roletype = localStorage.getItem("roletype");
       const organizationid = localStorage.getItem("organizationid");
-      
-      formData.type = 'fillInTheBlanks';
+
       var CourseCluster = '';
       var assessmentCluster = '';
       
@@ -1153,11 +1156,12 @@ function FillInTheBlanks() {
       } else {
         CourseCluster = '65eef8586cbe0baacc3aae21';
         assessmentCluster = '6607a83df89bfe1c7d5f0809';
-        formData.organization = organizationid;
       }
       
       const formDataWithAnswer = {
         ...formData,
+        type: 'fillInTheBlanks',
+        organization: organizationid,
         assessmentCluster: assessmentCluster,
         courseCluster: CourseCluster,
         role: roleid,
@@ -1165,25 +1169,27 @@ function FillInTheBlanks() {
         academicYear: localStorage.getItem("academicYear"),
         isDraft: isDraft,
         isPublished: isPublished,
-        status: isPublished
+        status: isPublished,
+        questionMarks: Number(formData.questionMarks),
       };
       
       const responseData = await post("assessment", formDataWithAnswer);
       
       if (responseData.statusCode === 201) {
-        toast.success("Created Successfully", {
-          onClose: () => {
-            setFormData({
-              question: '',
-              shortquestion: '',
-              difficultyLevel: '',
-              explanation: ""
-            });
-            setIsDraft(false);
-            setIsPublished(false);
-          },
-        });
-      }
+  toast.success("Created Successfully", {
+    onClose: () => {
+      setFormData({
+        question: '',
+        shortquestion: '',
+        difficultyLevel: '',
+        explanation: '',
+        questionMarks: '',
+      });
+      setIsDraft(false);
+      setIsPublished(false);
+    },
+  });
+}
     } catch (error) {
       console.error("Error submitting form:", error);
       toast.error("Failed to create question");
@@ -1297,6 +1303,21 @@ function FillInTheBlanks() {
                         </option>
                       ))}
                     </Form.Control>
+                  </Form.Group>
+                </Col>
+                <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+                  <Form.Group controlId="questionMarks">
+                    <Form.Label>Question Marks <span style={{ color: 'red' }}>*</span></Form.Label>
+                    <Form.Control
+                      type="number"
+                      name="questionMarks"
+                      className="form-control"
+                      value={formData.questionMarks}
+                      onChange={handleChange}
+                      min="1"
+                      placeholder="e.g. 5"
+                      required
+                    />
                   </Form.Group>
                 </Col>
                 <Col md={12} xl={12} lg={12} xs={12} className="form-group">

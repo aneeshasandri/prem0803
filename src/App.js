@@ -125,6 +125,7 @@ import LessonView from './Components/LessonView';
 import AssessmentWindow from './Components/AssessmentWindow';
 import CreateQuestionUnified from './Components/CreateQuestionUnified';
 import CreateQuizQuestions from './Components/CreateQuizQuestions';
+import PendingVerifications from './Components/PendingVerifications';
 
 function App() {
   const [isOrganizationActive, setIsOrganizationActive] = useState(true);
@@ -456,6 +457,7 @@ useEffect(() => {
             <Route path="/assessmentwindow" element={<AssessmentWindow />} />
             <Route path="/create-question-unified" element={<CreateQuestionUnified />} />
             <Route path="/createquizquestions" element={<CreateQuizQuestions />} />
+            <Route path="/pending-verifications" element={<PendingVerifications />} />
             
           </Route>
         </Routes>

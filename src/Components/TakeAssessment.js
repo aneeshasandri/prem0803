@@ -191,22 +191,24 @@ const handleCloseViewModal = () => setShowViewModal(false);
       [questionId]: true
     }));
   };
-  const checkExistingReport = async (userId, assessmentId) => {
-    try {
-      // Fetch all assessment reports
-      const response = await get(`assessmentreports`);
-  
-      // Filter the reports based on userId and assessmentId
-      const filteredReports = response.response.filter(report => report.user.id === userId && report.assessment.id === assessmentId);
-      setAssessmentReportId(filteredReports[0].id);
-      // Return the first matching report if exists, otherwise return null
-      return filteredReports.length > 0 ? filteredReports[0] : null;
-      
-    } catch (error) {
-      console.error("Error checking existing report:", error);
-      return null;
+ const checkExistingReport = async (userId, assessmentId) => {
+  try {
+    const response = await get(`assessmentreports`);
+    const filteredReports = response.response.filter(
+      report => report.user.id === userId && report.assessment.id === assessmentId
+    );
+
+    if (filteredReports.length > 0) {
+      setAssessmentReportId(filteredReports[0].id); 
+      return filteredReports[0];
     }
-  };
+    return null; 
+
+  } catch (error) {
+    console.error("Error checking existing report:", error);
+    return null;
+  }
+};
   
   const submitAnswers = async (status = 'submitted') => {
     let allAnswersArray = [];

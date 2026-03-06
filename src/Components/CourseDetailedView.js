@@ -62,7 +62,12 @@ function CourseDetailedView() {
                 try {
                     const response = await get(`/usercourseenrollment`);
                     const userCourses = response.response.filter(user => user.user && user.user.id === authorId);
-                    const enrolledCourse = userCourses.find(c => c.course && c.course.id === course.id && c.user && c.user.id === authorId);
+                    const enrolledCourse = userCourses.find(c => 
+    c.course && c.course.id === course.id && 
+    c.user && c.user.id === authorId &&
+    c.isRejected !== true && 
+    c.isPending !== true
+);
         
                     const currentUser = await get(`/users/${authorId}`);
                     const userDetails = currentUser.response;
@@ -501,71 +506,65 @@ function CourseDetailedView() {
         setShowTransactionModal(true);
     };
 
-    const handleTransactionSubmit = async () => {
+   const handleTransactionSubmit = async () => {
+    const date = new Date();
+    const formattedStartDate = date.toISOString();
+
+    const transactionData = {
+        transactionId: transactionId,
+        paymentMode: paymentMode,
+        paymentType: 'Offline',
+        course: course.id,
+        user: userDetails.id,
+        createdAt: formattedStartDate,
+        isVerified: false
+    };
+
+    const transactionRes = await post('/transactions', transactionData);
+    if (transactionRes.statusCode === 201) {
         const enrollmentData = {
             name: userDetails.firstname,
             user: userDetails.id,
             course: course.id,
             organization: userDetails.organization?.id,
-            transaction_id: transactionId,
-            paymentMode: paymentMode,
-            paymentType: 'Offline',
+            transaction: transactionRes.response.transaction.id,
+            isPending: true,
             subscription: null,
             courseCalendarTimeSlots: null
         };
 
-        const date = new Date();
-        const formattedStartDate = date.toISOString();
+        const enrollmentRes = await post('usercourseenrollment', enrollmentData);
+        if (enrollmentRes.statusCode === 201) {
+            const username = localStorage.getItem("authorname");
+            const useremail = localStorage.getItem("authoremail");
+            const websiteUrl = localStorage.getItem("websiteUrl");
+            const readableDate = new Date().toLocaleString();
 
-        const transactionData = {
-            transactionId: transactionId,
-            paymentMode: paymentMode,
-            paymentType: 'Offline',
-            course: course.id,
-            user: userDetails.id,
-            createdAt:formattedStartDate
-        };
+            await post('usercourseenrollment/send-payment-course-invoice-email', {
+                studentName: username,
+                studentEmail: useremail,
+                course_title: course.course_title,
+                thumbnail: course.thumbnail,
+                course_description: course.course_description,
+                transaction_id: transactionId,
+                payment_type: 'Offline',
+                payment_date: readableDate,
+                amount: course.price,
+                courseLink: websiteUrl + `/lms?id=${course.id}`,
+                logo: course.thumbnail,
+                status: 'Pending Verification'
+            });
 
-        const transactionRes = await post('/transactions', transactionData);
-        if (transactionRes.statusCode === 201) {
-            const enrollmentRes = await post('usercourseenrollment', enrollmentData);
-
-            if (enrollmentRes.statusCode === 201) {
-                const username = localStorage.getItem("authorname");
-                const useremail = localStorage.getItem("authoremail");
-                const websiteUrl = localStorage.getItem("websiteUrl");
-                const currentDate = new Date();
-                const readableDate = currentDate.toLocaleString();
-
-                const paymentInvoice = await post('usercourseenrollment/send-payment-course-invoice-email', {
-                    studentName: username,
-                    studentEmail: useremail,
-                    course_title: course.course_title,
-                    thumbnail: course.thumbnail,
-                    course_description: course.course_description,
-                    transaction_id: transactionId,
-                    payment_type: 'Offline',
-                    payment_date: readableDate,
-                    amount: course.price,
-                    courseLink: websiteUrl+`/lms?id=${course.id}`,
-                    logo: course.thumbnail
-                });
-
-                if (paymentInvoice.statusCode === 201) {
-                    setShowTransactionModal(false);
-                    toast.success("Your course enrollment has been successfully completed.", {
-                        onClose: () => {
-                            window.location.reload();
-                        },
-                    });
-                }
-            } else {
-                throw new Error('Failed to enroll user in the course');
-            }
-        } else {
-            toast.error("Transaction failed. Please try again.");
+            setShowTransactionModal(false);
+            toast.success(
+                "Payment details submitted! Pending admin verification.",
+                { onClose: () => window.location.reload() }
+            );
         }
-    };
+    } else {
+        toast.error("Transaction failed. Please try again.");
+    }
+};
 
     const getNextLesson = () => {
         if (!selectedLesson || !courseDetails.length) return null;

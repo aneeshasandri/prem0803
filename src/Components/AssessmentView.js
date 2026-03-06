@@ -33,11 +33,14 @@ function AssessmentView() {
   const location = useLocation();
   const searchParams = new URLSearchParams(location.search);
   const [id, setId] = useState(searchParams.get("id"));
+  const [quizSlotId, setQuizSlotId] = useState(searchParams.get("quiz"));
 
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
     const id = searchParams.get("id");
+    const quizSlot = searchParams.get("quiz");
     setId(id);
+    setQuizSlotId(quizSlot);
     if (id) {
       fetchAssessments(id);
     }
@@ -93,29 +96,19 @@ function AssessmentView() {
     }
   }, [assessmentsData.course]);
 
-  // ✅ KEY FUNCTION: Determine the REAL question type from the data
-  // Handles both old questions (no questionType) and new questions (with questionType)
   const resolveQuestionType = (detail) => {
-    // 1. New questions saved by Unified component → has questionType field
     if (detail.questionType &&
         detail.questionType !== "Standard" &&
         detail.questionType !== "Practice" &&
         detail.questionType !== "Random") {
       return detail.questionType.trim();
     }
-
-    // 2. Old questions saved by separate components → type field has the real type
     if (detail.type &&
         detail.type !== "Standard" &&
         detail.type !== "Practice" &&
         detail.type !== "Random") {
       return detail.type.trim();
     }
-
-    // 3. Fallback: guess from data fields for very old questions
-    // If correct_answer (single string) exists → multipleChoice
-    // If correctanswer (array) exists → chooseTheCorrectAnswer
-    // If neither → fillInTheBlanks
     if (detail.correct_answer && detail.correct_answer !== "") {
       return "multipleChoice";
     }
@@ -123,10 +116,8 @@ function AssessmentView() {
       return "chooseTheCorrectAnswer";
     }
     if (detail.answer1 && detail.answer1.trim() !== "" && detail.answer1 !== "<p><br></p>") {
-      // Has answers but no correct answer marked → chooseTheCorrectAnswer
       return "chooseTheCorrectAnswer";
     }
-    // No answers at all → fillInTheBlanks
     return "fillInTheBlanks";
   };
 
@@ -275,14 +266,30 @@ function AssessmentView() {
       submissionStatus: status,
       createdBy: authorId,
       academicYear: localStorage.getItem("academicYear"),
-      timeleft: timeLeft
+      timeleft: timeLeft,
+      quiz_calendar: quizSlotId || null,
+      slotId: quizSlotId || null
     };
 
     try {
       const exists = await checkExistingReport(authorId, id);
-      const responseData = exists
-        ? await put(`assessmentreports/${exists.id}`, formData)
-        : await post('assessmentreports', formData);
+
+      let responseData;
+      let reportId;
+
+      if (exists) {
+       
+        responseData = await put(`assessmentreports/${exists.id}`, formData);
+        reportId = exists.id;
+      } else {
+        
+        responseData = await post('assessmentreports', formData);
+        console.log("POST response:", responseData);
+        reportId = responseData?.response?.id
+                || responseData?.response?._id
+                || responseData?.id
+                || responseData?._id;
+      }
 
       if (responseData.statusCode === 201 || responseData.statusCode === 200) {
         if (status === 'saved') {
@@ -291,21 +298,12 @@ function AssessmentView() {
           });
         } else {
           toast.success('Answers submitted successfully!', {
-            onClose: async () => {
-              const organizationid = localStorage.getItem("organizationid");
-              const roletype = localStorage.getItem("roletype");
-              const authorid = localStorage.getItem("authorid");
-              try {
-                const response = await get('assessmentreports');
-                const orgAdmins = roletype.toLocaleLowerCase() === 'student'
-                  ? response.response.filter(r => r.user && r.user.id === authorid && r.assessment && r.assessment.id === id)
-                  : response.response.filter(r => r.organization && r.organization?.id === organizationid);
-                setCurrentOrgAdmin(orgAdmins[0]);
-                window.open(`/results?showModal=true&orgAdminId=${orgAdmins[0].id}`, '_blank');
-                setTimeout(() => { window.location.reload(); }, 500);
-              } catch (error) {
-                console.error('Error fetching Results:', error);
+            onClose: () => {
+              
+              if (reportId) {
+                window.open(`/results?showModal=true&orgAdminId=${reportId}`, '_blank');
               }
+              setTimeout(() => { window.location.reload(); }, 500);
             }
           });
         }
@@ -329,8 +327,6 @@ function AssessmentView() {
   const renderDetail = (assessmentId, detail) => {
     const questionId = detail.id;
     const selectedOption = selectedOptions[assessmentId]?.[questionId] || [];
-
-    // ✅ Use smart type resolver - works for BOTH old and new questions
     const type = resolveQuestionType(detail);
     const sanitizedQuestion = DOMPurify.sanitize(detail.question || "");
 

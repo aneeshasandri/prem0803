@@ -53,18 +53,24 @@ function MyCourses() {
         fetchCourses();
     }, []);
 
-    const fetchCourses = async () => {
-        try {
-            const response = await get('usercourseenrollment');
-            const organizationid = localStorage.getItem("organizationid");
+   const fetchCourses = async () => {
+    try {
+        const response = await get('usercourseenrollment');
+        const organizationid = localStorage.getItem("organizationid");
 
-            const allCourses = response.response.filter(admin =>
-                admin.organization && admin.organization?.id === organizationid && 
-                admin.user && admin.user.id === authorId && 
-                admin.course?.status === true && 
-                admin.courseCalendarTimeSlots === null &&
-                admin.course?.type === "Course"
-            );
+        console.log("Raw enrollments:", response.response.filter(
+            a => a.user?.id === authorId && a.organization?.id === organizationid
+        ));
+
+        const allCourses = response.response.filter(admin =>
+            admin.organization && admin.organization?.id === organizationid && 
+            admin.user && admin.user.id === authorId && 
+            admin.course?.status === true && 
+            admin.courseCalendarTimeSlots === null &&
+            admin.course?.type === "Course" &&
+            admin.isPending !== true &&
+            admin.isRejected !== true   
+        );
             
             allCourses.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
             

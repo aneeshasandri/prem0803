@@ -4,52 +4,77 @@ import { get, post } from "./rest";
 import { Button, Table, Spinner, Form, Row, Col } from "react-bootstrap";
 
 function AvailableCourses() {
-    const [courses, setCourses] = useState([]); // Store enrolled courses
-    const [remainingCourses, setRemainingCourses] = useState([]); // Store remaining courses
+    const [courses, setCourses] = useState([]);
+    const [remainingCourses, setRemainingCourses] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [itemsPerPage, setItemsPerPage] = useState(6); // Number of items per page
-    const [currentPage, setCurrentPage] = useState(1); // Current page
-    const [totalPages, setTotalPages] = useState(1); // Total pages
-    const [searchTerm, setSearchTerm] = useState(""); // Search input state
+    const [itemsPerPage, setItemsPerPage] = useState(6);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const [searchTerm, setSearchTerm] = useState("");
     const [sortConfig, setSortConfig] = useState({ key: null, direction: null });
- 
+
+    const authorid = localStorage.getItem("authorid");
+
+    const sortCourses = (courses, key, direction) => {
+        return [...courses].sort((a, b) => {
+            const valueA = key === 'instructor'
+                ? `${a.updatedBy?.firstname || a.createdBy?.firstname || ''} ${a.updatedBy?.lastname || a.createdBy?.lastname || ''}`.toLowerCase()
+                : a[key]?.toString().toLowerCase() || '';
+            const valueB = key === 'instructor'
+                ? `${b.updatedBy?.firstname || b.createdBy?.firstname || ''} ${b.updatedBy?.lastname || b.createdBy?.lastname || ''}`.toLowerCase()
+                : b[key]?.toString().toLowerCase() || '';
+            if (valueA < valueB) return direction === 'asc' ? -1 : 1;
+            if (valueA > valueB) return direction === 'asc' ? 1 : -1;
+            return 0;
+        });
+    };
+
     const handleSort = (key) => {
         let direction = 'asc';
         if (sortConfig.key === key && sortConfig.direction === 'asc') {
             direction = 'desc';
         }
         setSortConfig({ key, direction });
-    
-        // Sort the courses and update state
         const sortedCourses = sortCourses(remainingCourses, key, direction);
         setRemainingCourses(sortedCourses);
     };
-    
-    useEffect(() => {
-        if (remainingCourses.length > 0) {
-            // handleSort('course_title'); // Sort by title by default
-        }
-    }, [remainingCourses]);
-    
-    const sortCourses = (courses, key, direction) => {
-        return [...courses].sort((a, b) => {
-            const valueA = key === 'instructor'
-                ? `${a.updatedBy?.firstname || a.createdBy?.firstname || ''} ${a.updatedBy?.lastname || a.createdBy?.lastname || ''}`.toLowerCase()
-                : a[key]?.toString().toLowerCase() || '';
-    
-            const valueB = key === 'instructor'
-                ? `${b.updatedBy?.firstname || b.createdBy?.firstname || ''} ${b.updatedBy?.lastname || b.createdBy?.lastname || ''}`.toLowerCase()
-                : b[key]?.toString().toLowerCase() || '';
-    
-            if (valueA < valueB) return direction === 'asc' ? -1 : 1;
-            if (valueA > valueB) return direction === 'asc' ? 1 : -1;
-            return 0;
-        });
-    };
-    
-    
-        
-    const authorid = localStorage.getItem("authorid");
+
+  const fetchCourses = async () => {
+    try {
+        const response = await get("usercourseenrollment");
+        const organizationid = localStorage.getItem("organizationid");
+
+        const allCourses = response.response.filter(
+            admin =>
+                admin.organization &&
+                admin.organization.id === organizationid &&
+                admin.user &&
+                admin.user.id === authorid &&
+                admin.isRejected !== true    
+        );
+
+        setCourses(allCourses);
+
+        const cresponse = await get("courses");
+        const remainingCoursesList = cresponse.response.filter(
+            remainingCourse =>
+                !allCourses.some(
+                    enrolledCourse =>
+                        enrolledCourse.course.id === remainingCourse.id
+                ) &&
+                remainingCourse.organization &&
+                remainingCourse.organization === organizationid &&
+                remainingCourse.isDraft === false &&
+                remainingCourse.isPublished === true
+        );
+
+        setRemainingCourses(remainingCoursesList);
+        setIsLoading(false);
+    } catch (error) {
+        console.error("Error fetching courses:", error);
+        setIsLoading(false);
+    }
+};
 
     useEffect(() => {
         setIsLoading(true);
@@ -57,44 +82,12 @@ function AvailableCourses() {
     }, []);
 
     useEffect(() => {
-        // Calculate total pages whenever remainingCourses or itemsPerPage changes
+        if (remainingCourses.length > 0) {}
+    }, [remainingCourses]);
+
+    useEffect(() => {
         setTotalPages(Math.ceil(remainingCourses.length / itemsPerPage));
     }, [remainingCourses, itemsPerPage]);
-
-    const fetchCourses = async () => {
-        try {
-            const response = await get("usercourseenrollment");
-            const organizationid = localStorage.getItem("organizationid");
-
-            const allCourses = response.response.filter(
-                admin =>
-                    admin.organization &&
-                    admin.organization.id === organizationid &&
-                    admin.user &&
-                    admin.user.id === authorid
-            );
-
-            setCourses(allCourses);
-
-            const cresponse = await get("courses");
-            const remainingCoursesList = cresponse.response.filter(
-                remainingCourse =>
-                    !allCourses.some(
-                        enrolledCourse =>
-                            enrolledCourse.course.id === remainingCourse.id
-                    ) &&
-                    remainingCourse.organization &&
-                    remainingCourse.organization === organizationid 
-                    && remainingCourse.isDraft === false && remainingCourse.isPublished === true 
-            );
-
-            setRemainingCourses(remainingCoursesList);
-            setIsLoading(false);
-        } catch (error) {
-            console.error("Error fetching courses:", error);
-            setIsLoading(false);
-        }
-    };
 
     const filterCourses = courses => {
         return courses.filter(course => {
@@ -110,7 +103,6 @@ function AvailableCourses() {
     const getPageNumbers = () => {
         const pageNumbers = [];
         const maxPagesToShow = 5;
-
         if (totalPages <= maxPagesToShow) {
             for (let i = 1; i <= totalPages; i++) {
                 pageNumbers.push(i);
@@ -121,18 +113,9 @@ function AvailableCourses() {
             } else if (currentPage > totalPages - 3) {
                 pageNumbers.push(1, "...", totalPages - 2, totalPages - 1, totalPages);
             } else {
-                pageNumbers.push(
-                    1,
-                    "...",
-                    currentPage - 1,
-                    currentPage,
-                    currentPage + 1,
-                    "...",
-                    totalPages
-                );
+                pageNumbers.push(1, "...", currentPage - 1, currentPage, currentPage + 1, "...", totalPages);
             }
         }
-
         return pageNumbers;
     };
 
@@ -140,7 +123,7 @@ function AvailableCourses() {
         (currentPage - 1) * itemsPerPage,
         currentPage * itemsPerPage
     );
-    
+
     const handleRowsPerPageChange = e => {
         setItemsPerPage(Number(e.target.value));
         setCurrentPage(1);
@@ -156,6 +139,40 @@ function AvailableCourses() {
                 </div>
             ) : (
                 <>
+                    {courses.filter(c => c.isPending === true).length > 0 && (
+                        <>
+                            <h5 className="mt-4">Pending Verification</h5>
+                            <Table>
+                                <thead>
+                                    <tr>
+                                        <th>Thumbnail</th>
+                                        <th>Title</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {courses.filter(c => c.isPending === true).map((enrollment, index) => (
+                                        <tr key={index}>
+                                            <td>
+                                                <img
+                                                    src={enrollment.course.thumbnail}
+                                                    alt={enrollment.course.course_title}
+                                                    style={{ width: "100px" }}
+                                                />
+                                            </td>
+                                            <td>{enrollment.course.course_title}</td>
+                                            <td>
+                                                <span className="badge bg-warning text-dark">
+                                                    Pending Admin Verification
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </Table>
+                        </>
+                    )}
+
                     <Row className="align-items-center">
                         <Col md={4} className="form-group my-4">
                             <Form.Control
@@ -187,11 +204,11 @@ function AvailableCourses() {
                             <tr>
                                 <th>Thumbnail</th>
                                 <th onClick={() => handleSort('course_title')} style={{ cursor: 'pointer' }}>
-            Title {sortConfig.key === 'course_title' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
-        </th>
+                                    Title {sortConfig.key === 'course_title' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
+                                </th>
                                 <th onClick={() => handleSort('instructor')} style={{ cursor: 'pointer' }}>
-            Instructor {sortConfig.key === 'instructor' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
-        </th>
+                                    Instructor {sortConfig.key === 'instructor' && (sortConfig.direction === 'asc' ? '↑' : '↓')}
+                                </th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -207,17 +224,14 @@ function AvailableCourses() {
                                     </td>
                                     <td>{course.course_title}</td>
                                     <td>
-    {course.updatedBy 
-        ? `${course.updatedBy.firstname} ${course.updatedBy.lastname}`
-        : `${course.createdBy?.firstname} ${course.createdBy?.lastname}`}
-</td>
+                                        {course.updatedBy
+                                            ? `${course.updatedBy.firstname} ${course.updatedBy.lastname}`
+                                            : `${course.createdBy?.firstname} ${course.createdBy?.lastname}`}
+                                    </td>
                                     <td>
                                         <Button
                                             className="secondary-btn"
-                                            onClick={() =>
-                                                (window.location.href =
-                                                    "/lms?id=" + course.id)
-                                            }
+                                            onClick={() => (window.location.href = "/lms?id=" + course.id)}
                                         >
                                             Enroll
                                         </Button>
@@ -227,12 +241,9 @@ function AvailableCourses() {
                         </tbody>
                     </Table>
 
-                    {/* Pagination Controls */}
                     <nav className="d-flex justify-content-end my-5 align-items-center">
                         <Button
-                            className={`btn plain-btn ${
-                                currentPage === 1 ? "disabled" : ""
-                            }`}
+                            className={`btn plain-btn ${currentPage === 1 ? "disabled" : ""}`}
                             onClick={() => paginateCourses(currentPage - 1)}
                             disabled={currentPage === 1}
                         >
@@ -242,9 +253,7 @@ function AvailableCourses() {
                             {getPageNumbers().map((pageNumber, index) => (
                                 <li
                                     key={index}
-                                    className={`page-item ${
-                                        currentPage === pageNumber ? "active" : ""
-                                    } ${pageNumber === "..." ? "disabled" : ""}`}
+                                    className={`page-item ${currentPage === pageNumber ? "active" : ""} ${pageNumber === "..." ? "disabled" : ""}`}
                                 >
                                     {pageNumber === "..." ? (
                                         <span className="page-link">...</span>
@@ -260,9 +269,7 @@ function AvailableCourses() {
                             ))}
                         </ul>
                         <Button
-                            className={`btn plain-btn ${
-                                currentPage === totalPages ? "disabled" : ""
-                            }`}
+                            className={`btn plain-btn ${currentPage === totalPages ? "disabled" : ""}`}
                             onClick={() => paginateCourses(currentPage + 1)}
                             disabled={currentPage === totalPages}
                         >

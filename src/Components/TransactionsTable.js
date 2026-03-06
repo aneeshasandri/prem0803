@@ -183,7 +183,11 @@ const TransactionsTable = () => {
                   <td>{transaction.course.course_title}</td>
                   <td>{transaction.amount}</td>
                   <td>{transaction.paymentType == "Offline" ? "Offline" : "Online"}</td>
-                  <td>{transaction.status ? "Successful" : "Failed"}</td>
+                  <td>
+    {transaction.paymentType === "Offline"
+        ? (transaction.status === false ? "Rejected" : "Pending Verification")
+        : "Successful"}
+</td>
                   <td>{new Date(transaction.createdAt).toLocaleString()}</td>
                 </tr>
               ))

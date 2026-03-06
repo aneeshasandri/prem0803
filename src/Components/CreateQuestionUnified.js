@@ -22,6 +22,7 @@ const EMPTY_QUESTION_FIELDS = {
   answer5: "",
   correct_answer: "",
   correctanswer: [],
+  questionMarks: "",
 };
 
 function CreateQuestionUnified() {
@@ -393,6 +394,11 @@ function CreateQuestionUnified() {
       toast.error("Please select a question type.");
       return;
     }
+    // ✅ ADDED: Validate questionMarks
+    if (!formData.questionMarks || Number(formData.questionMarks) < 1) {
+      toast.error("Please enter valid marks for this question (minimum 1).");
+      return;
+    }
     try {
       let CourseCluster = "";
       let assessmentCluster = "";
@@ -416,6 +422,7 @@ function CreateQuestionUnified() {
         isDraft,
         isPublished,
         status: isPublished,
+        questionMarks: Number(formData.questionMarks),  // ✅ ADDED: save marks
         ...(currentType === "multipleChoice" && {
           correct_answer: selectedOption,
         }),
@@ -430,6 +437,7 @@ function CreateQuestionUnified() {
             type: currentType,
             shortquestion:
               formData.shortquestion || `Question ${prev.length + 1}`,
+            questionMarks: Number(formData.questionMarks),  // ✅ ADDED: show in table
           },
         ]);
         toast.success("Question added successfully!");
@@ -467,6 +475,25 @@ function CreateQuestionUnified() {
     multipleChoice: "Multiple Choice",
     chooseTheCorrectAnswer: "Choose the Correct Answer",
   };
+
+  // ✅ ADDED: Reusable Question Marks field — used in all 3 question types
+  const QuestionMarksField = () => (
+    <Col md={4} xl={4} lg={4} xs={12} className="form-group">
+      <Form.Group controlId="questionMarks">
+        <Form.Label>Question Marks <span style={{ color: 'red' }}>*</span></Form.Label>
+        <Form.Control
+          type="number"
+          name="questionMarks"
+          className="form-control"
+          value={formData.questionMarks}
+          onChange={handleChange}
+          min="1"
+          placeholder="e.g. 5"
+          required
+        />
+      </Form.Group>
+    </Col>
+  );
 
   return (
     <DashboardContent pageTitle="Create Question">
@@ -569,7 +596,7 @@ function CreateQuestionUnified() {
                     )}
                   </Row>
 
-                  {/* ── ADDED QUESTIONS TABLE — shown above the type selector ── */}
+                  {/* ── ADDED QUESTIONS TABLE ── */}
                   {addedQuestions.length > 0 && (
                     <Row className="mt-3 mb-3">
                       <Col md={12}>
@@ -584,6 +611,7 @@ function CreateQuestionUnified() {
                                   <th>#</th>
                                   <th>Short Question</th>
                                   <th>Type</th>
+                                  <th>Marks</th>{/* ✅ ADDED column */}
                                 </tr>
                               </thead>
                               <tbody>
@@ -591,12 +619,20 @@ function CreateQuestionUnified() {
                                   <tr key={q.index}>
                                     <td>{q.index}</td>
                                     <td>{q.shortquestion}</td>
-                                    <td>
-                                      {questionTypeLabel[q.type] || q.type}
-                                    </td>
+                                    <td>{questionTypeLabel[q.type] || q.type}</td>
+                                    <td>{q.questionMarks}</td>{/* ✅ ADDED */}
                                   </tr>
                                 ))}
                               </tbody>
+                              {/* ✅ ADDED: Total marks row */}
+                              <tfoot>
+                                <tr>
+                                  <td colSpan="3" style={{ textAlign: 'right', fontWeight: 'bold' }}>Total Marks:</td>
+                                  <td style={{ fontWeight: 'bold' }}>
+                                    {addedQuestions.reduce((sum, q) => sum + (q.questionMarks || 0), 0)}
+                                  </td>
+                                </tr>
+                              </tfoot>
                             </table>
                           </div>
                         </div>
@@ -604,7 +640,7 @@ function CreateQuestionUnified() {
                     </Row>
                   )}
 
-                  {/* ── QUESTION TYPE SELECTOR — always visible once course selected ── */}
+                  {/* ── QUESTION TYPE SELECTOR ── */}
                   {selectedOptionCourses && (
                     <Row>
                       <Col md={4} xl={4} lg={4} xs={12} className="form-group">
@@ -688,6 +724,8 @@ function CreateQuestionUnified() {
                           </Form.Control>
                         </Form.Group>
                       </Col>
+                      {/* ✅ ADDED: Marks field for Fill in the Blanks */}
+                      <QuestionMarksField />
                       <Col
                         md={12}
                         xl={12}
@@ -803,6 +841,8 @@ function CreateQuestionUnified() {
                             </Form.Control>
                           </Form.Group>
                         </Col>
+                        {/* ✅ ADDED: Marks field for Multiple Choice */}
+                        <QuestionMarksField />
                         <Col md={12} xl={12} lg={12} xs={12} className="form-group">
                           <Form.Group controlId="explanation">
                             <Form.Label>Explanation</Form.Label>
@@ -906,6 +946,8 @@ function CreateQuestionUnified() {
                             </Form.Control>
                           </Form.Group>
                         </Col>
+                        {/* ✅ ADDED: Marks field for Choose the Correct Answer */}
+                        <QuestionMarksField />
                         <Col md={12} xl={12} lg={12} xs={12} className="form-group">
                           <Form.Group controlId="explanation">
                             <Form.Label>Explanation</Form.Label>
@@ -920,7 +962,7 @@ function CreateQuestionUnified() {
                     </>
                   )}
 
-                  {/* ── DRAFT / PUBLISH + ADD QUESTION — always visible when type selected ── */}
+                  {/* ── DRAFT / PUBLISH + ADD QUESTION ── */}
                   {currentType && (
                     <>
                       <Row>
@@ -963,7 +1005,7 @@ function CreateQuestionUnified() {
                     </>
                   )}
 
-                  {/* ── FINISH BUTTON — always visible once at least one question added ── */}
+                  {/* ── FINISH BUTTON ── */}
                   {addedQuestions.length > 0 && (
                     <Row className="mt-4">
                       <Col md={6} className="form-group">
